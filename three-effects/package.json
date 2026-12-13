@@ -6,31 +6,47 @@
   "module": "dist/index.js",
   "browser": "dist/index.umd.js",
   "types": "dist/index.d.ts",
-  "files": ["dist", "models"],
+  "files": [
+    "dist",
+    "models"
+  ],
   "scripts": {
     "build": "vite build && vite build --config vite.umd.config.ts && npm run types",
     "types": "tsc --emitDeclarationOnly --outDir dist --skipLibCheck",
     "watch": "vite build --watch",
     "dev": "vite build"
   },
-  "keywords": ["three", "threejs", "3d", "effects", "react", "otaga", "glb", "character", "sherubhai"],
+  "keywords": [
+    "three",
+    "threejs",
+    "3d",
+    "effects",
+    "react",
+    "otaga",
+    "glb",
+    "character",
+    "sherubhai"
+  ],
   "author": "Otaga Team",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "three": "^0.160.0"
-  },
   "peerDependencies": {
+    "three": ">=0.160.0",
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true },
-    "react-dom": { "optional": true }
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "three": "^0.160.0",
     "@types/react": "^18.0.0",
     "@types/three": "^0.160.0",
     "typescript": "^5.3.3",

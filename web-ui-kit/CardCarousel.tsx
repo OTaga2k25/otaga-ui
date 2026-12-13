@@ -1,5 +1,5 @@
 'use client';
-import { CSSProperties, useEffect, useRef, useState } from 'react';
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
 
 export interface CarouselCard {
   id: number;
@@ -11,14 +11,27 @@ export interface CardCarouselProps {
   cards: CarouselCard[];
   autoPlayDelay?: number;
   maxWidth?: number;
+  /** Optional badge in the top-left corner of the frame. */
+  badge?: ReactNode;
   style?: CSSProperties;
 }
 
+/** Shown when an image fails to load; inline so it never depends on another site. */
+const PLACEHOLDER_SRC =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="100%" height="100%" fill="#1e1e1e"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="20" text-anchor="middle" dominant-baseline="middle">Missing</text></svg>'
+  );
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
 const ChevronLeft = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+  <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
 );
 const ChevronRight = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+  <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
 );
 
 function getCardStyle(offset: number, total: number): CSSProperties {
@@ -45,25 +58,35 @@ export function CardCarousel({
   cards,
   autoPlayDelay = 3000,
   maxWidth = 900,
+  badge,
   style,
 }: CardCarouselProps) {
-  const [active, setActive] = useState(Math.floor(cards.length / 2));
-  const [paused, setPaused] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const count = cards.length;
+  const [active, setActive] = useState(Math.floor(count / 2));
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const dragStartX = useRef<number | null>(null);
+  const paused = hovered || focused;
 
   const goTo = (index: number) => {
-    setActive(((index % cards.length) + cards.length) % cards.length);
+    if (count === 0) return;
+    setActive(((index % count) + count) % count);
   };
 
   const next = () => goTo(active + 1);
   const prev = () => goTo(active - 1);
 
+  // Keep the index valid if the list shrinks
   useEffect(() => {
-    if (paused) return;
-    intervalRef.current = setInterval(next, autoPlayDelay);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [paused, active, autoPlayDelay]);
+    if (count > 0 && active >= count) setActive(count - 1);
+  }, [count, active]);
+
+  // Autoplay pauses on hover or keyboard focus, and is off for people who prefer reduced motion
+  useEffect(() => {
+    if (paused || count < 2 || prefersReducedMotion()) return;
+    const id = setInterval(() => setActive(a => (a + 1) % count), autoPlayDelay);
+    return () => clearInterval(id);
+  }, [paused, active, autoPlayDelay, count]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragStartX.current = e.clientX;
@@ -78,12 +101,19 @@ export function CardCarousel({
     dragStartX.current = null;
   };
 
+  if (count === 0) return null;
+
   return (
     <section style={{ width: '100%', fontFamily: 'sans-serif', overflow: 'hidden', ...style }}>
       <div
         style={{ maxWidth, margin: '0 auto', padding: 16 }}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocused(false); }}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Cards"
       >
         <div style={{
           position: 'relative',
@@ -93,15 +123,15 @@ export function CardCarousel({
           padding: '24px 24px 16px',
         }}>
           {/* Badge */}
-          <div style={{
+          {badge != null && <div style={{
             position: 'absolute', top: 20, left: 20,
             display: 'inline-flex', alignItems: 'center', gap: 6,
             borderRadius: 12, border: '1px solid #e5e7eb',
             backgroundColor: 'rgba(243,244,246,0.8)', backdropFilter: 'blur(4px)',
             padding: '6px 12px', fontSize: 13, fontWeight: 500, color: '#374151',
           }}>
-            ✦ Enhanced Carousel
-          </div>
+            {badge}
+          </div>}
 
           {/* Card track */}
           <div
@@ -112,18 +142,19 @@ export function CardCarousel({
             }}
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
+            onPointerCancel={() => { dragStartX.current = null; }}
           >
             {cards.map((card, index) => {
               let offset = index - active;
               if (offset > cards.length / 2) offset -= cards.length;
               else if (offset < -cards.length / 2) offset += cards.length;
               return (
-                <div key={card.id} style={getCardStyle(offset, cards.length)}>
+                <div key={card.id} style={getCardStyle(offset, cards.length)} aria-hidden={offset !== 0}>
                   <img
                     src={card.imageUrl}
                     alt={card.title}
                     style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', display: 'block' }}
-                    onError={e => { (e.target as HTMLImageElement).src = 'https://placehold.co/400x600/1e1e1e/fff?text=Missing'; }}
+                    onError={e => { const t = e.currentTarget; t.onerror = null; t.src = PLACEHOLDER_SRC; }}
                   />
                   <div style={{
                     position: 'absolute', bottom: 0, left: 0, right: 0,
@@ -139,14 +170,16 @@ export function CardCarousel({
 
           {/* Controls */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 24, marginTop: 20 }}>
-            <button onClick={prev} style={btnStyle}>
+            <button type="button" aria-label="Previous card" onClick={prev} style={btnStyle}>
               <ChevronLeft />
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {cards.map((_, i) => (
                 <button
+                  type="button"
                   key={i}
+                  aria-current={active === i ? 'true' : undefined}
                   onClick={() => goTo(i)}
                   style={{
                     height: 8, width: active === i ? 24 : 8,
@@ -159,7 +192,7 @@ export function CardCarousel({
               ))}
             </div>
 
-            <button onClick={next} style={btnStyle}>
+            <button type="button" aria-label="Next card" onClick={next} style={btnStyle}>
               <ChevronRight />
             </button>
           </div>

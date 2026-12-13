@@ -18,6 +18,7 @@ export function SegmentedControl({
 }: SegmentedControlProps) {
   return (
     <div
+      role="radiogroup"
       style={{
         display: 'flex',
         flexDirection: 'row',
@@ -33,6 +34,9 @@ export function SegmentedControl({
         const isActive = selectedOption === option;
         return (
           <button
+            type="button"
+            role="radio"
+            aria-checked={isActive}
             key={option}
             onClick={() => onSelect(option)}
             style={{

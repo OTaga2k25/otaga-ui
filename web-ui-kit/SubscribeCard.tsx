@@ -12,7 +12,10 @@ export function SubscribeCard({ onSubmit }: SubscribeCardProps) {
 
   return (
     /* outer wrapper gives room for the button that overflows below/right */
-    <div style={{ position: 'relative', display: 'inline-block', paddingBottom: 24, paddingRight: 10 }}>
+    <form
+      onSubmit={e => { e.preventDefault(); onSubmit?.(email); }}
+      style={{ position: 'relative', display: 'inline-block', paddingBottom: 24, paddingRight: 10 }}
+    >
 
       {/* Card */}
       <div style={{
@@ -44,6 +47,9 @@ export function SubscribeCard({ onSubmit }: SubscribeCardProps) {
         <input
           type="email"
           placeholder="Your e-mail"
+          aria-label="Email address"
+          autoComplete="email"
+          name="email"
           value={email}
           onChange={e => setEmail(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -68,8 +74,8 @@ export function SubscribeCard({ onSubmit }: SubscribeCardProps) {
       </div>
 
       {/* Floating submit button */}
-      <div
-        onClick={() => onSubmit?.(email)}
+      <button
+        type="submit"
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
         style={{
@@ -79,6 +85,7 @@ export function SubscribeCard({ onSubmit }: SubscribeCardProps) {
           borderRadius: 30,
           borderBottomRightRadius: 0,
           borderTopRightRadius: 0,
+          border: 'none',
           backgroundColor: hover ? '#07013d' : '#0f0092',
           color: '#FFF',
           padding: '12px 25px',
@@ -95,7 +102,7 @@ export function SubscribeCard({ onSubmit }: SubscribeCardProps) {
         } as CSSProperties}
       >
         SUBMIT
-      </div>
-    </div>
+      </button>
+    </form>
   );
 }

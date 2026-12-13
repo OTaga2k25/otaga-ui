@@ -25,6 +25,7 @@ export function PurpleLoginForm({ onSubmit, onForgotPassword }: PurpleLoginFormP
         <TextInput
           placeholder="Username" placeholderTextColor="rgb(80,80,80)"
           autoCapitalize="none"
+          autoComplete="username" textContentType="username"
           value={username} onChangeText={setUsername}
           onFocus={() => setFocused('user')} onBlur={() => setFocused('')}
           style={[styles.input, { borderBottomColor: focused === 'user' ? 'rgb(199,114,255)' : 'rgb(173,173,173)' }]}
@@ -36,7 +37,7 @@ export function PurpleLoginForm({ onSubmit, onForgotPassword }: PurpleLoginFormP
         <Text style={styles.icon}>🔒</Text>
         <TextInput
           placeholder="Password" placeholderTextColor="rgb(80,80,80)"
-          secureTextEntry
+          secureTextEntry autoComplete="password" textContentType="password"
           value={password} onChangeText={setPassword}
           onFocus={() => setFocused('pwd')} onBlur={() => setFocused('')}
           style={[styles.input, { borderBottomColor: focused === 'pwd' ? 'rgb(199,114,255)' : 'rgb(173,173,173)' }]}

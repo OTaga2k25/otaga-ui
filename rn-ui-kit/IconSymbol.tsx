@@ -5,8 +5,9 @@ import type { SymbolWeight } from 'expo-symbols';
 import { ComponentProps } from 'react';
 import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
 
-type IconMapping = Record<string, ComponentProps<typeof MaterialIcons>['name']>;
-type IconSymbolName = keyof typeof MAPPING;
+type MaterialIconName = ComponentProps<typeof MaterialIcons>['name'];
+type IconMapping = Record<string, MaterialIconName>;
+export type IconSymbolName = keyof typeof MAPPING;
 
 /**
  * Add your SF Symbols to Material Icons mappings here.
@@ -43,11 +44,16 @@ export function IconSymbol({
   color,
   style,
 }: {
-  name: IconSymbolName;
+  /** An SF Symbol name. Names without a Material mapping below show a "?" icon on Android and web. */
+  name: IconSymbolName | (string & {});
   size?: number;
   color: string | OpaqueColorValue;
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  return <MaterialIcons color={color} size={size} name={MAPPING[name]} style={style} />;
+  const mapped = (MAPPING as Record<string, MaterialIconName>)[name];
+  if (!mapped && __DEV__) {
+    console.warn(`[IconSymbol] No Material icon mapped for "${name}". Add it to MAPPING in IconSymbol.tsx.`);
+  }
+  return <MaterialIcons color={color} size={size} name={mapped ?? 'help-outline'} style={style} />;
 }

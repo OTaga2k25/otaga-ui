@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aspectOf, disposeScene, observeSize, stopObserving } from './utils';
 
 export interface MorphTextOptions {
   texts: string[];
@@ -35,6 +36,9 @@ function sampleText(text: string, fontSize: number, particleCount: number): Floa
     }
   }
 
+  // Blank text (e.g. "" or " ") has no filled pixels: gather the particles in the middle instead of crashing
+  if (candidates.length === 0) candidates.push([cw / 2, ch / 2]);
+
   const result = new Float32Array(particleCount * 3);
   for (let i = 0; i < particleCount; i++) {
     const [cx, cy] = candidates[i % candidates.length];
@@ -67,11 +71,12 @@ export class MorphText {
   private morphProgress = 1;
   private intervalId: ReturnType<typeof setInterval> | null = null;
   private onResizeBound: () => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(container: HTMLElement, options: MorphTextOptions) {
     this.container = container;
     this.opts = {
-      texts: options.texts,
+      texts: options.texts?.length ? options.texts : [''],
       fontSize: options.fontSize ?? 72,
       color: options.color ?? 0x6366f1,
       particleSize: options.particleSize ?? 0.045,
@@ -81,7 +86,7 @@ export class MorphText {
     };
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(45, aspectOf(container), 0.1, 100);
     this.camera.position.z = 10;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -99,7 +104,7 @@ export class MorphText {
     this.startCycle();
 
     this.onResizeBound = this.onResize.bind(this);
-    window.addEventListener('resize', this.onResizeBound);
+    this.resizeObserver = observeSize(container, this.onResizeBound);
     this.animate();
   }
 
@@ -136,6 +141,7 @@ export class MorphText {
   private onResize() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    if (!w || !h) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -172,7 +178,8 @@ export class MorphText {
   destroy() {
     cancelAnimationFrame(this.frameId);
     if (this.intervalId) clearInterval(this.intervalId);
-    window.removeEventListener('resize', this.onResizeBound);
+    stopObserving(this.resizeObserver, this.onResizeBound);
+    disposeScene(this.scene);
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

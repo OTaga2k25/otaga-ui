@@ -22,25 +22,45 @@ export interface ExpandedTabsProps {
   onChange?: (index: number | null) => void;
 }
 
+/** Makes a translucent version of any CSS colour (hex, named, rgb(), …). */
+function withAlpha(color: string) {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1];
+  const full = hex && (hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex);
+  return (alpha: number) =>
+    full
+      ? `#${full}${alpha.toString(16).padStart(2, '0')}`
+      : `color-mix(in srgb, ${color} ${Math.round((alpha / 255) * 100)}%, transparent)`;
+}
+
 export function ExpandedTabs({
   tabs,
   style,
   activeColor = '#22c55e',
   onChange,
 }: ExpandedTabsProps) {
-  const [selected, setSelected] = useState<number | null>(0);
+  const firstTab = tabs.findIndex(t => t.type !== 'separator');
+  const [selected, setSelected] = useState<number | null>(firstTab >= 0 ? firstTab : null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
 
+  // Clicking outside collapses the labels (listener is added once, not on every render)
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    const handler = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        if (selectedRef.current === null) return;
+        selectedRef.current = null;
         setSelected(null);
-        onChange?.(null);
+        onChangeRef.current?.(null);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onChange]);
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
+  }, []);
+
+  const tint = withAlpha(activeColor);
 
   const handleSelect = (index: number) => {
     setSelected(index);
@@ -50,6 +70,7 @@ export function ExpandedTabs({
   return (
     <div
       ref={containerRef}
+      role="tablist"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -84,7 +105,11 @@ export function ExpandedTabs({
 
         return (
           <button
-            key={tab.title}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            aria-label={tab.title}
+            key={`${index}-${tab.title}`}
             onClick={() => handleSelect(index)}
             style={{
               display: 'flex',
@@ -92,14 +117,13 @@ export function ExpandedTabs({
               gap: isActive ? 6 : 0,
               borderRadius: 9999,
               padding: '8px 14px',
-              border: `1px solid ${isActive ? `${activeColor}55` : 'transparent'}`,
-              backgroundColor: isActive ? `${activeColor}15` : 'transparent',
+              border: `1px solid ${isActive ? tint(0x55) : 'transparent'}`,
+              backgroundColor: isActive ? tint(0x15) : 'transparent',
               cursor: 'pointer',
               fontSize: 13,
               fontWeight: 600,
               color: isActive ? '#111827' : '#6b7280',
               transition: 'background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, gap 0.2s ease',
-              outline: 'none',
               whiteSpace: 'nowrap',
             }}
           >

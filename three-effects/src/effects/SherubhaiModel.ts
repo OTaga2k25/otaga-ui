@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { disposeScene } from './utils';
 
 /**
  * Where the model is loaded from when you do not pass `url`.
@@ -10,8 +11,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
  *   import url from '@otaga/three-effects/models/sherubhai.glb?url';
  *   <SherubhaiModelReact url={url} />
  */
+// Pinned to a commit, not @main: a later push can't silently change (or break) the model for every site,
+// and jsDelivr can cache it permanently. Update the hash when the model changes.
 export const SHERUBHAI_MODEL_URL =
-  'https://cdn.jsdelivr.net/gh/OTaga2k25/otaga-ui@main/three-effects/models/sherubhai.glb';
+  'https://cdn.jsdelivr.net/gh/OTaga2k25/otaga-ui@f4f5eb39a0e1f0f6dde986e644ec133ffea1a0a4/three-effects/models/sherubhai.glb';
 
 /** The 13 animation clips baked into the GLB. */
 export const SHERUBHAI_ANIMATIONS = [
@@ -112,6 +115,8 @@ export class SherubhaiModel {
       el.addEventListener('pointerdown', this.onPointerDown);
       window.addEventListener('pointermove', this.onPointerMove);
       window.addEventListener('pointerup', this.onPointerUp);
+      // A touch that turns into a page scroll is cancelled, not released
+      window.addEventListener('pointercancel', this.onPointerUp);
     }
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -146,15 +151,10 @@ export class SherubhaiModel {
     el.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.geometry) m.geometry.dispose();
-      const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => {
-        (x as THREE.MeshStandardMaterial).map?.dispose();
-        x.dispose();
-      });
-    });
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    this.mixer?.stopAllAction();
+    // Frees every texture (normal, roughness, … maps too), not just the colour map
+    disposeScene(this.scene);
     this.renderer.dispose();
     el.remove();
   }
@@ -164,7 +164,13 @@ export class SherubhaiModel {
     try {
       const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const gltf = await loader.loadAsync(this.opts.url);
-      if (this.destroyed) return this;
+      if (this.destroyed) {
+        // destroy() ran while the file was downloading: free what was just loaded
+        const orphan = new THREE.Scene();
+        orphan.add(gltf.scene);
+        disposeScene(orphan);
+        return this;
+      }
       const model = gltf.scene;
       model.traverse((o) => {
         const m = o as THREE.Mesh;

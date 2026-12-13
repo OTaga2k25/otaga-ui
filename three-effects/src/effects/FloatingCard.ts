@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aspectOf, disposeScene, legacyAmbientLight, legacyPointLight, loadColorTexture, observeSize, stopObserving } from './utils';
 
 export interface FloatingCardOptions {
   width?: number;
@@ -25,6 +26,7 @@ export class FloatingCard {
   private opts: Required<FloatingCardOptions>;
   private onMouseMoveBound: (e: MouseEvent) => void;
   private onResizeBound: () => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(container: HTMLElement, options: FloatingCardOptions = {}) {
     this.container = container;
@@ -41,7 +43,7 @@ export class FloatingCard {
     };
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(45, aspectOf(container), 0.1, 100);
     this.camera.position.z = 8;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -55,7 +57,7 @@ export class FloatingCard {
     this.onMouseMoveBound = this.onMouseMove.bind(this);
     this.onResizeBound = this.onResize.bind(this);
     container.addEventListener('mousemove', this.onMouseMoveBound);
-    window.addEventListener('resize', this.onResizeBound);
+    this.resizeObserver = observeSize(container, this.onResizeBound);
 
     this.animate();
   }
@@ -65,7 +67,7 @@ export class FloatingCard {
     const geo = new THREE.BoxGeometry(width, height, depth);
     const mat = image
       ? new THREE.MeshStandardMaterial({
-          map: new THREE.TextureLoader().load(image),
+          map: loadColorTexture(image),
           emissive: new THREE.Color(emissiveColor),
           emissiveIntensity: 0.1,
           metalness: 0.2,
@@ -84,11 +86,11 @@ export class FloatingCard {
   }
 
   private addLights() {
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-    const key = new THREE.PointLight(0xffffff, 2, 30);
+    this.scene.add(legacyAmbientLight(0xffffff, 0.5));
+    const key = legacyPointLight(0xffffff, 2, 30);
     key.position.set(4, 4, 6);
     this.scene.add(key);
-    const fill = new THREE.PointLight(0x818cf8, 1, 20);
+    const fill = legacyPointLight(0x818cf8, 1, 20);
     fill.position.set(-4, -3, 4);
     this.scene.add(fill);
   }
@@ -102,6 +104,7 @@ export class FloatingCard {
   private onResize() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    if (!w || !h) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -125,7 +128,8 @@ export class FloatingCard {
   destroy() {
     cancelAnimationFrame(this.frameId);
     this.container.removeEventListener('mousemove', this.onMouseMoveBound);
-    window.removeEventListener('resize', this.onResizeBound);
+    stopObserving(this.resizeObserver, this.onResizeBound);
+    disposeScene(this.scene);
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

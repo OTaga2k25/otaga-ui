@@ -21,7 +21,7 @@ export type SignInCardProps = {
   onAgreement?: () => void;
 };
 
-function SocialButton({ label, icon, onPress }: { label?: string; icon?: React.ReactNode; onPress?: () => void }) {
+function SocialButton({ label, icon, onPress, accessibilityLabel }: { label?: string; icon?: React.ReactNode; onPress?: () => void; accessibilityLabel: string }) {
   const scale = useRef(new Animated.Value(1)).current;
 
   const onPressIn = () =>
@@ -30,7 +30,7 @@ function SocialButton({ label, icon, onPress }: { label?: string; icon?: React.R
     Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 4 }).start();
 
   return (
-    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
       <Animated.View style={[styles.socialBtn, { transform: [{ scale }] }]}>
         {icon ? icon : <Text style={styles.socialLabel}>{label}</Text>}
       </Animated.View>
@@ -58,6 +58,8 @@ export function SignInCard({
           placeholderTextColor="rgb(170,170,170)"
           keyboardType="email-address"
           autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
           value={email}
           onChangeText={setEmail}
           onFocus={() => setFocused('email')}
@@ -68,6 +70,8 @@ export function SignInCard({
           placeholder="Password"
           placeholderTextColor="rgb(170,170,170)"
           secureTextEntry
+          autoComplete="password"
+          textContentType="password"
           value={password}
           onChangeText={setPassword}
           onFocus={() => setFocused('pwd')}
@@ -98,9 +102,9 @@ export function SignInCard({
       <View style={styles.socialSection}>
         <Text style={styles.orText}>Or Sign in with</Text>
         <View style={styles.socialRow}>
-          <SocialButton label="G"  onPress={onGoogle}   />
-          <SocialButton icon={<Ionicons name="logo-apple" size={18} color="white" />} onPress={onApple} />
-          <SocialButton label="𝕏" onPress={onTwitter}  />
+          <SocialButton label="G"  onPress={onGoogle} accessibilityLabel="Sign in with Google" />
+          <SocialButton icon={<Ionicons name="logo-apple" size={18} color="white" />} onPress={onApple} accessibilityLabel="Sign in with Apple" />
+          <SocialButton label="𝕏" onPress={onTwitter} accessibilityLabel="Sign in with X" />
         </View>
       </View>
 

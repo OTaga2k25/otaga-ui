@@ -28,13 +28,14 @@ export function DarkLoginBox({ onSignIn, onGoogleSignIn, onSignUp, onForgotPassw
       <TextInput
         placeholder="Email" placeholderTextColor="#888"
         keyboardType="email-address" autoCapitalize="none"
+        autoComplete="email" textContentType="emailAddress"
         value={email} onChangeText={setEmail}
         onFocus={() => setFocused('email')} onBlur={() => setFocused('')}
         style={[styles.input, focused === 'email' && styles.inputFocused]}
       />
       <TextInput
         placeholder="Password" placeholderTextColor="#888"
-        secureTextEntry
+        secureTextEntry autoComplete="password" textContentType="password"
         value={password} onChangeText={setPassword}
         onFocus={() => setFocused('pwd')} onBlur={() => setFocused('')}
         style={[styles.input, focused === 'pwd' && styles.inputFocused]}
@@ -52,9 +53,9 @@ export function DarkLoginBox({ onSignIn, onGoogleSignIn, onSignUp, onForgotPassw
       <View style={styles.footer}>
         <Text style={styles.footerText}>
           Don't have an account?{' '}
-          <Text style={styles.footerLink} onPress={onSignUp}>Sign up, it's free!</Text>
+          <Text style={styles.footerLink} onPress={onSignUp} accessibilityRole="link">Sign up, it's free!</Text>
         </Text>
-        <Text style={styles.footerLink} onPress={onForgotPassword}>Forgot password?</Text>
+        <Text style={styles.footerLink} onPress={onForgotPassword} accessibilityRole="link">Forgot password?</Text>
       </View>
     </View>
   );

@@ -66,6 +66,16 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
     boxSizing: 'border-box',
   };
 
+  const labelBtn: CSSProperties = {
+    fontSize: 14, fontWeight: 600, color: MAIN, cursor: 'pointer',
+    background: 'none', border: 'none', padding: 0, fontFamily: 'inherit',
+  };
+
+  // The face turned away must not be reachable with Tab or by screen readers
+  const hideWhen = (hidden: boolean) => (el: HTMLDivElement | null) => {
+    if (el) el.inert = hidden;
+  };
+
   const onBtnDown = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.style.boxShadow = 'none';
     e.currentTarget.style.transform = 'translate(3px,3px)';
@@ -80,27 +90,33 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
 
       {/* ── Toggle ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 30 }}>
-        <span
+        <button
+          type="button"
           onClick={() => setIsSignUp(false)}
-          style={{ fontSize: 14, fontWeight: 600, color: MAIN, textDecoration: !isSignUp ? 'underline' : 'none', cursor: 'pointer' }}
+          aria-pressed={!isSignUp}
+          style={{ ...labelBtn, textDecoration: !isSignUp ? 'underline' : 'none' }}
         >
           Log in
-        </span>
+        </button>
 
-        <div
-          style={{ position: 'relative', width: 50, height: 20, cursor: 'pointer', flexShrink: 0 }}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isSignUp}
+          aria-label="Sign up"
+          style={{ position: 'relative', width: 50, height: 20, cursor: 'pointer', flexShrink: 0, padding: 0, border: 'none', background: 'none' }}
           onClick={() => setIsSignUp(s => !s)}
         >
           {/* track */}
-          <div style={{
+          <span style={{
             position: 'absolute', inset: 0, borderRadius: 5,
             border: `2px solid ${MAIN}`, boxShadow: `4px 4px ${MAIN}`,
             backgroundColor: isSignUp ? INPUT_FOCUS : BG,
             transition: '0.3s',
           }} />
           {/* thumb */}
-          <div style={{
-            position: 'absolute', width: 20, height: 20,
+          <span style={{
+            position: 'absolute', width: 20, height: 20, boxSizing: 'border-box',
             border: `2px solid ${MAIN}`, borderRadius: 5,
             bottom: 2, left: -2,
             backgroundColor: BG, boxShadow: `0 3px 0 ${MAIN}`,
@@ -108,14 +124,16 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
             transform: isSignUp ? 'translateX(30px)' : 'translateX(0)',
             zIndex: 1,
           }} />
-        </div>
+        </button>
 
-        <span
+        <button
+          type="button"
           onClick={() => setIsSignUp(true)}
-          style={{ fontSize: 14, fontWeight: 600, color: MAIN, textDecoration: isSignUp ? 'underline' : 'none', cursor: 'pointer' }}
+          aria-pressed={isSignUp}
+          style={{ ...labelBtn, textDecoration: isSignUp ? 'underline' : 'none' }}
         >
           Sign up
-        </span>
+        </button>
       </div>
 
       {/* ── Card ── */}
@@ -130,55 +148,59 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
         } as CSSProperties}>
 
           {/* Front — Log in */}
-          <div style={{ ...faceBase, boxShadow: isSignUp ? 'none' : `4px 4px ${MAIN}` }}>
+          <div ref={hideWhen(isSignUp)} aria-hidden={isSignUp} style={{ ...faceBase, boxShadow: isSignUp ? 'none' : `4px 4px ${MAIN}` }}>
             <div style={{ fontSize: 25, fontWeight: 900, textAlign: 'center', color: MAIN }}>Log in</div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+            <form
+              onSubmit={e => { e.preventDefault(); onLogin?.(loginEmail, loginPwd); }}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}
+            >
               <input
-                placeholder="Email" type="email"
+                placeholder="Email" type="email" aria-label="Email" autoComplete="email" name="email"
                 value={loginEmail} onChange={e => setLoginEmail(e.target.value)}
                 onFocus={() => setFocused('le')} onBlur={() => setFocused('')}
                 style={inputStyle('le')}
               />
               <input
-                placeholder="Password" type="password"
+                placeholder="Password" type="password" aria-label="Password" autoComplete="current-password" name="password"
                 value={loginPwd} onChange={e => setLoginPwd(e.target.value)}
                 onFocus={() => setFocused('lp')} onBlur={() => setFocused('')}
                 style={inputStyle('lp')}
               />
-              <button style={btnStyle} onMouseDown={onBtnDown} onMouseUp={onBtnUp}
-                onClick={() => onLogin?.(loginEmail, loginPwd)}>
+              <button type="submit" style={btnStyle} onMouseDown={onBtnDown} onMouseUp={onBtnUp} onMouseLeave={onBtnUp}>
                 Let's go!
               </button>
-            </div>
+            </form>
           </div>
 
           {/* Back — Sign up */}
-          <div style={{ ...faceBase, boxShadow: `4px 4px ${MAIN}`, transform: 'rotateY(180deg)' }}>
+          <div ref={hideWhen(!isSignUp)} aria-hidden={!isSignUp} style={{ ...faceBase, boxShadow: `4px 4px ${MAIN}`, transform: 'rotateY(180deg)' }}>
             <div style={{ fontSize: 25, fontWeight: 900, textAlign: 'center', color: MAIN }}>Sign up</div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+            <form
+              onSubmit={e => { e.preventDefault(); onSignUp?.(signName, signEmail, signPwd); }}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}
+            >
               <input
-                placeholder="Name" type="text"
+                placeholder="Name" type="text" aria-label="Name" autoComplete="name" name="name"
                 value={signName} onChange={e => setSignName(e.target.value)}
                 onFocus={() => setFocused('sn')} onBlur={() => setFocused('')}
                 style={inputStyle('sn')}
               />
               <input
-                placeholder="Email" type="email"
+                placeholder="Email" type="email" aria-label="Email" autoComplete="email" name="email"
                 value={signEmail} onChange={e => setSignEmail(e.target.value)}
                 onFocus={() => setFocused('se')} onBlur={() => setFocused('')}
                 style={inputStyle('se')}
               />
               <input
-                placeholder="Password" type="password"
+                placeholder="Password" type="password" aria-label="Password" autoComplete="new-password" name="new-password"
                 value={signPwd} onChange={e => setSignPwd(e.target.value)}
                 onFocus={() => setFocused('sp')} onBlur={() => setFocused('')}
                 style={inputStyle('sp')}
               />
-              <button style={btnStyle} onMouseDown={onBtnDown} onMouseUp={onBtnUp}
-                onClick={() => onSignUp?.(signName, signEmail, signPwd)}>
+              <button type="submit" style={btnStyle} onMouseDown={onBtnDown} onMouseUp={onBtnUp} onMouseLeave={onBtnUp}>
                 Confirm!
               </button>
-            </div>
+            </form>
           </div>
 
         </div>

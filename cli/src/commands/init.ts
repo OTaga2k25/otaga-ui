@@ -6,39 +6,44 @@ import path from 'path';
 export async function initCommand() {
   console.log(pc.bold(pc.cyan('\nWelcome to Otaga UI!\n')));
 
-  const response = await prompts([
-    {
-      type: 'confirm',
-      name: 'proceed',
-      message: 'Would you like to initialize Otaga UI in the current directory?',
-      initial: true
-    },
-    {
-      type: 'text',
-      name: 'componentsDir',
-      message: 'Where would you like to store your components?',
-      initial: 'components/ui'
-    }
-  ]);
+  let cancelled = false;
+  const response = await prompts(
+    [
+      {
+        type: 'confirm',
+        name: 'proceed',
+        message: 'Would you like to initialize Otaga UI in the current directory?',
+        initial: true,
+      },
+      {
+        // Only ask for the folder if the user said yes
+        type: (prev: boolean) => (prev ? 'text' : null),
+        name: 'componentsDir',
+        message: 'Where would you like to store your components?',
+        initial: 'components/ui',
+        validate: (value: string) => {
+          if (!value.trim()) return 'Please enter a folder.';
+          const resolved = path.resolve(process.cwd(), value);
+          const rel = path.relative(process.cwd(), resolved);
+          if (rel.startsWith('..') || path.isAbsolute(rel)) return 'The folder must be inside this project.';
+          return true;
+        },
+      },
+    ],
+    { onCancel: () => { cancelled = true; return false; } }
+  );
 
-  if (!response.proceed) {
+  if (cancelled || !response.proceed || !response.componentsDir) {
     console.log(pc.yellow('Operation cancelled.'));
     return;
   }
 
+  const componentsDir: string = response.componentsDir.trim();
   const configPath = path.join(process.cwd(), 'otaga-ui.json');
-  const config = {
-    componentsDir: response.componentsDir,
-  };
+  fs.writeFileSync(configPath, JSON.stringify({ componentsDir }, null, 2) + '\n');
 
-  fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+  fs.mkdirSync(path.join(process.cwd(), componentsDir), { recursive: true });
 
-  // Ensure the directory exists
-  const componentsPath = path.join(process.cwd(), response.componentsDir);
-  if (!fs.existsSync(componentsPath)) {
-    fs.mkdirSync(componentsPath, { recursive: true });
-  }
-  
   console.log(pc.green(`\nSuccess! otaga-ui.json has been created.`));
   console.log(`You can now run ${pc.cyan('npx otaga-ui add <component>')} to add components.\n`);
 }

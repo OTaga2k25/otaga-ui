@@ -8,13 +8,15 @@ export interface FloatingCardProps extends FloatingCardOptions {
 
 export function FloatingCard({ className, style, ...options }: FloatingCardProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const optionsKey = JSON.stringify(options);
 
   useEffect(() => {
     if (!ref.current) return;
     const instance = new FloatingCardCore(ref.current, options);
     return () => instance.destroy();
+  // Rebuild when an option changes (options are plain values, so compare them as JSON)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [optionsKey]);
 
   return (
     <div

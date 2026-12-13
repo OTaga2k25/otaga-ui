@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -45,36 +45,52 @@ export function BottomSheet({
   ).current;
   const lastHeight = useRef(persistent ? screenHeight - minHeight : screenHeight);
 
+  // The PanResponder is created once, so it reads everything that can change through refs.
+  const pointsRef = useRef(points);
+  const persistentRef = useRef(persistent);
+  const onCloseRef = useRef(onClose);
+  pointsRef.current = points;
+  persistentRef.current = persistent;
+  onCloseRef.current = onClose;
+
+  // Keep the Modal mounted until the closing animation has finished
+  const [mounted, setMounted] = useState(visible);
+
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onPanResponderMove: (_, gestureState) => {
+        const pts = pointsRef.current;
+        const max = pts[pts.length - 1];
         const newOffset = lastHeight.current + gestureState.dy;
-        if (newOffset > screenHeightRef.current - maxHeight - 50) {
+        if (newOffset > screenHeightRef.current - max - 50) {
           animatedValue.setValue(newOffset);
         }
       },
       onPanResponderRelease: (_, gestureState) => {
         const sh = screenHeightRef.current;
+        const pts = pointsRef.current;
+        const isPersistent = persistentRef.current;
         const currentSheetHeight = sh - (lastHeight.current + gestureState.dy);
 
-        let closest = persistent ? minHeight : 0;
+        let closest = isPersistent ? pts[0] : 0;
         let minDiff = Math.abs(currentSheetHeight - closest);
-        points.forEach((point) => {
+        pts.forEach((point) => {
           const diff = Math.abs(currentSheetHeight - point);
           if (diff < minDiff) { minDiff = diff; closest = point; }
         });
 
-        if (!persistent && gestureState.vy > 0.5 && gestureState.dy > 50) {
+        if (!isPersistent && gestureState.vy > 0.5 && gestureState.dy > 50) {
           closest = 0;
         }
 
-        if (closest === 0 && !persistent) {
+        if (closest === 0 && !isPersistent) {
+          lastHeight.current = sh;
           Animated.timing(animatedValue, {
             toValue: sh,
             duration: 250,
             useNativeDriver: true,
-          }).start(onClose);
+          }).start(() => onCloseRef.current?.());
         } else {
           lastHeight.current = sh - closest;
           Animated.spring(animatedValue, {
@@ -93,12 +109,16 @@ export function BottomSheet({
       lastHeight.current = sh - minHeight;
       Animated.spring(animatedValue, { toValue: lastHeight.current, useNativeDriver: true }).start();
     } else if (visible) {
+      setMounted(true);
       lastHeight.current = sh - minHeight;
       Animated.spring(animatedValue, { toValue: lastHeight.current, useNativeDriver: true, friction: 9 }).start();
     } else {
-      Animated.timing(animatedValue, { toValue: sh, duration: 300, useNativeDriver: true }).start();
+      lastHeight.current = sh;
+      Animated.timing(animatedValue, { toValue: sh, duration: 300, useNativeDriver: true })
+        .start(({ finished }) => { if (finished) setMounted(false); });
     }
-  }, [visible, persistent]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, persistent, minHeight]);
 
   const renderSheet = () => (
     <Animated.View
@@ -124,9 +144,9 @@ export function BottomSheet({
   if (persistent) return renderSheet();
 
   return (
-    <Modal transparent visible={visible} onRequestClose={onClose} animationType="none">
+    <Modal transparent visible={mounted} onRequestClose={onClose} animationType="none">
       <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
+        <TouchableWithoutFeedback onPress={onClose} accessibilityRole="button" accessibilityLabel="Close sheet">
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
         {renderSheet()}

@@ -36,35 +36,39 @@ export function ExpandedTabs({
   style,
   onChange,
 }: ExpandedTabsProps) {
-  const [selected, setSelected] = useState<number>(0);
+  const firstTab = tabs.findIndex((t) => t.type !== 'separator');
+  const [selected, setSelected] = useState<number>(Math.max(0, firstTab));
 
-  // Per-tab label width animation
-  const labelWidths = useRef<Animated.Value[]>(
-    tabs.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))
-  ).current;
-  const labelOpacities = useRef<Animated.Value[]>(
-    tabs.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))
-  ).current;
+  // One pair of animated values per index, created on demand so the tab list can grow
+  const anims = useRef<{ width: Animated.Value; opacity: Animated.Value }[]>([]);
+  const animFor = (i: number) => {
+    if (!anims.current[i]) {
+      const on = i === selected ? 1 : 0;
+      anims.current[i] = { width: new Animated.Value(on), opacity: new Animated.Value(on) };
+    }
+    return anims.current[i];
+  };
 
   const handleSelect = (index: number) => {
-    // Collapse current
-    Animated.parallel([
-      Animated.timing(labelWidths[selected],   { toValue: 0, duration: 120, useNativeDriver: false }),
-      Animated.timing(labelOpacities[selected], { toValue: 0, duration: 100, useNativeDriver: false }),
-    ]).start();
+    if (index === selected) return;
+    const prev = animFor(selected);
+    const next = animFor(index);
 
-    // Expand new
     Animated.parallel([
-      Animated.timing(labelWidths[index],   { toValue: 1, duration: 200, useNativeDriver: false }),
-      Animated.timing(labelOpacities[index], { toValue: 1, duration: 200, useNativeDriver: false }),
+      Animated.timing(prev.width,   { toValue: 0, duration: 120, useNativeDriver: false }),
+      Animated.timing(prev.opacity, { toValue: 0, duration: 100, useNativeDriver: false }),
+      Animated.timing(next.width,   { toValue: 1, duration: 200, useNativeDriver: false }),
+      Animated.timing(next.opacity, { toValue: 1, duration: 200, useNativeDriver: false }),
     ]).start();
 
     setSelected(index);
     onChange?.(index);
   };
 
+  const tint = withAlpha(activeColor);
+
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, style]} accessibilityRole="tablist">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -84,14 +88,17 @@ export function ExpandedTabs({
 
           return (
             <TouchableOpacity
-              key={tab.title}
+              key={`${index}-${tab.title}`}
               activeOpacity={0.75}
               onPress={() => handleSelect(index)}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.title}
+              accessibilityState={{ selected: isActive }}
               style={[
                 styles.tab,
                 isActive && {
-                  backgroundColor: `${activeColor}20`,
-                  borderColor: `${activeColor}60`,
+                  backgroundColor: tint(0x20),
+                  borderColor: tint(0x60),
                 },
               ]}
             >
@@ -100,7 +107,7 @@ export function ExpandedTabs({
 
               {/* Animated label */}
               <Animated.View style={{
-                width: labelWidths[index].interpolate({
+                width: animFor(index).width.interpolate({
                   inputRange: [0, 1],
                   outputRange: [0, 80],
                 }),
@@ -109,7 +116,7 @@ export function ExpandedTabs({
                 <Animated.Text
                   style={[
                     styles.label,
-                    { color: isActive ? '#111' : '#64748b', opacity: labelOpacities[index] },
+                    { color: isActive ? '#111' : '#64748b', opacity: animFor(index).opacity },
                   ]}
                   numberOfLines={1}
                 >
@@ -122,6 +129,14 @@ export function ExpandedTabs({
       </ScrollView>
     </View>
   );
+}
+
+/** Adds an alpha channel to a #rgb / #rrggbb colour; other formats are returned unchanged. */
+function withAlpha(color: string) {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1];
+  const full = hex && (hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex);
+  return (alpha: number) =>
+    full ? `#${full}${alpha.toString(16).padStart(2, '0')}` : color;
 }
 
 const styles = StyleSheet.create({

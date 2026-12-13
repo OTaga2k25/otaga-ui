@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.WEB_COMPONENTS = exports.RN_COMPONENTS = void 0;
+exports.BUILTIN_PACKAGES = exports.PLATFORM_VARIANTS = exports.WEB_COMPONENTS = exports.RN_COMPONENTS = void 0;
 exports.findClosest = findClosest;
 function entry(name) {
     const slug = name
@@ -9,18 +9,16 @@ function entry(name) {
         .replace(/^-/, '');
     return { name, slug };
 }
+// Must match the .tsx files in rn-ui-kit/
 exports.RN_COMPONENTS = [
     entry('AuthFlipCard'),
     entry('BottomBar'),
     entry('BottomSheet'),
-    entry('BrutalistTaskCard'),
     entry('BuyButton'),
     entry('CardCarousel'),
     entry('CartButton'),
-    entry('ChatBotCard'),
     entry('Collapsible'),
     entry('DarkLoginBox'),
-    entry('Dock'),
     entry('ExpandedTabs'),
     entry('FlipCard'),
     entry('IconSymbol'),
@@ -36,6 +34,7 @@ exports.RN_COMPONENTS = [
     entry('ThemedView'),
     entry('WelcomeBackForm'),
 ];
+// Must match the .tsx files in web-ui-kit/
 exports.WEB_COMPONENTS = [
     entry('AuthFlipCard'),
     entry('BottomBar'),
@@ -65,6 +64,12 @@ exports.WEB_COMPONENTS = [
     entry('ThemedView'),
     entry('WelcomeBackForm'),
 ];
+/** Extra files a component needs when it is copied on its own (keyed by module name). */
+exports.PLATFORM_VARIANTS = {
+    IconSymbol: ['IconSymbol.ios.tsx'],
+};
+/** Packages every app using the kit already has; never reported as missing. */
+exports.BUILTIN_PACKAGES = new Set(['react', 'react-dom', 'react-native']);
 function levenshtein(a, b) {
     const m = a.length, n = b.length;
     const dp = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Animated,
@@ -36,8 +36,12 @@ export function Sidebar({ visible, onClose, title, items, footer }: SidebarProps
   const borderColor = useThemeColor({}, 'icon');
   const bgColor = useThemeColor({}, 'background');
 
+  // Keep the Modal mounted until the closing animation has finished
+  const [mounted, setMounted] = useState(visible);
+
   useEffect(() => {
     if (visible) {
+      setMounted(true);
       Animated.parallel([
         Animated.timing(slideAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
         Animated.timing(opacityAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
@@ -46,15 +50,17 @@ export function Sidebar({ visible, onClose, title, items, footer }: SidebarProps
       Animated.parallel([
         Animated.timing(slideAnim, { toValue: -sidebarWidth, duration: 250, useNativeDriver: true }),
         Animated.timing(opacityAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
-      ]).start();
+      ]).start(({ finished }) => { if (finished) setMounted(false); });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, sidebarWidth]);
 
   return (
-    <Modal transparent visible={visible} onRequestClose={onClose} animationType="none">
+    <Modal transparent visible={mounted} onRequestClose={onClose} animationType="none">
       <View style={styles.overlay}>
         <Animated.View style={[styles.backdrop, { opacity: opacityAnim }]}>
-          <TouchableOpacity style={styles.flex} onPress={onClose} activeOpacity={1} />
+          <TouchableOpacity style={styles.flex} onPress={onClose} activeOpacity={1}
+            accessibilityRole="button" accessibilityLabel="Close menu" />
         </Animated.View>
 
         <Animated.View
@@ -70,7 +76,7 @@ export function Sidebar({ visible, onClose, title, items, footer }: SidebarProps
           <View style={styles.flex}>
             <View style={[styles.header, { borderBottomColor: borderColor + '20' }]}>
               <ThemedText type="subtitle">{title || 'Menu'}</ThemedText>
-              <TouchableOpacity onPress={onClose}>
+              <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu">
                 <IconSymbol name="chevron.left" size={24} color={borderColor} />
               </TouchableOpacity>
             </View>
@@ -83,7 +89,7 @@ export function Sidebar({ visible, onClose, title, items, footer }: SidebarProps
                   onPress={() => { item.onPress?.(); onClose(); }}
                 >
                   {item.icon && (
-                    <IconSymbol name={item.icon as any} size={22} color={borderColor} style={styles.itemIcon} />
+                    <IconSymbol name={item.icon} size={22} color={borderColor} style={styles.itemIcon} />
                   )}
                   <ThemedText type="defaultSemiBold">{item.label}</ThemedText>
                 </TouchableOpacity>

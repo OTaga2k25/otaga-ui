@@ -14,7 +14,7 @@ A premium, editorial-style UI Kit for React Native and Expo. Built with a focus 
 ## Installation
 
 ```bash
-npm install @otaga/rn-ui-kit @otaga/shared-utils expo-linear-gradient expo-symbols
+npm install @otaga/rn-ui-kit @otaga/shared-utils expo-linear-gradient expo-symbols @expo/vector-icons
 ```
 
 ## Component Documentation

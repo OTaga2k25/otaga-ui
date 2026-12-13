@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   TouchableOpacity,
@@ -47,20 +47,32 @@ export function CartButton({
 
   const pan = useRef(new Animated.Value(0)).current;
 
+  // The PanResponder is created once, so it reads everything that can change through refs.
+  const isAddedRef = useRef(false);
+  const swipeLimitRef = useRef(swipeLimit);
+  const onAddToCartRef = useRef(onAddToCart);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  swipeLimitRef.current = swipeLimit;
+  onAddToCartRef.current = onAddToCart;
+
+  useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); }, []);
+
   const panResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: () => !isAdded,
+      onMoveShouldSetPanResponder: () => !isAddedRef.current,
       onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dx >= 0 && gestureState.dx <= swipeLimit) {
-          pan.setValue(gestureState.dx);
-        }
+        const limit = swipeLimitRef.current;
+        pan.setValue(Math.max(0, Math.min(limit, gestureState.dx)));
       },
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dx > swipeLimit * 0.7) {
-          Animated.spring(pan, { toValue: swipeLimit, useNativeDriver: false, friction: 8 }).start(() => {
+        const limit = swipeLimitRef.current;
+        if (gestureState.dx > limit * 0.7) {
+          isAddedRef.current = true; // lock immediately so a second swipe can't fire twice
+          Animated.spring(pan, { toValue: limit, useNativeDriver: false, friction: 8 }).start(() => {
             setIsAdded(true);
-            onAddToCart?.();
-            setTimeout(() => {
+            onAddToCartRef.current?.();
+            resetTimer.current = setTimeout(() => {
+              isAddedRef.current = false;
               setIsAdded(false);
               Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
             }, 2000);
@@ -68,6 +80,9 @@ export function CartButton({
         } else {
           Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
         }
+      },
+      onPanResponderTerminate: () => {
+        if (!isAddedRef.current) Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
       },
     })
   ).current;
@@ -97,6 +112,12 @@ export function CartButton({
 
       <Animated.View
         {...panResponder.panHandlers}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint="Swipe right to add to cart"
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={() => { if (!isAddedRef.current) onAddToCartRef.current?.(); }}
         style={[
           styles.mainButton,
           { backgroundColor: color, width: buttonWidth, height: innerHeight, borderRadius: innerHeight / 2, transform: [{ translateX: pan }] },
@@ -117,6 +138,8 @@ export function CartButton({
 
       <Animated.View style={[styles.bagContainer, { opacity: isAdded ? 0 : bagOpacity }]}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Open bag"
           style={[styles.bagButton, { backgroundColor: color, width: circleSize, height: circleSize, borderRadius: circleSize / 2 }]}
           onPress={onBagPress}
           activeOpacity={0.8}

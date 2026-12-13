@@ -28,7 +28,7 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
       {/* Title */}
       <View style={styles.titleWrap}>
         <Text style={styles.title}>Welcome,</Text>
-        <Text style={styles.subtitle}>sign up to continue</Text>
+        <Text style={styles.subtitle}>sign in to continue</Text>
       </View>
 
       {/* Email */}
@@ -37,6 +37,8 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
         placeholderTextColor={FONT_SUB}
         keyboardType="email-address"
         autoCapitalize="none"
+        autoComplete="email"
+        textContentType="emailAddress"
         value={email}
         onChangeText={setEmail}
         onFocus={() => setFocused('email')}
@@ -49,6 +51,8 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
         placeholder="Password"
         placeholderTextColor={FONT_SUB}
         secureTextEntry
+        autoComplete="password"
+        textContentType="password"
         value={password}
         onChangeText={setPassword}
         onFocus={() => setFocused('pwd')}
@@ -58,13 +62,13 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
 
       {/* Social buttons */}
       <View style={styles.socialRow}>
-        <TouchableOpacity style={styles.socialBtn} activeOpacity={0.75} onPress={onTwitter}>
+        <TouchableOpacity style={styles.socialBtn} activeOpacity={0.75} onPress={onTwitter} accessibilityRole="button" accessibilityLabel="Continue with X">
           <Text style={styles.socialIcon}>𝕏</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.socialBtn} activeOpacity={0.75} onPress={onGoogle}>
+        <TouchableOpacity style={styles.socialBtn} activeOpacity={0.75} onPress={onGoogle} accessibilityRole="button" accessibilityLabel="Continue with Google">
           <Text style={styles.socialLabel}>G</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.socialBtn} activeOpacity={0.75} onPress={onFacebook}>
+        <TouchableOpacity style={styles.socialBtn} activeOpacity={0.75} onPress={onFacebook} accessibilityRole="button" accessibilityLabel="Continue with Facebook">
           <Text style={styles.socialLabel}>f</Text>
         </TouchableOpacity>
       </View>

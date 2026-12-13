@@ -25,6 +25,9 @@ export function SubscribeCard({ onSubmit }: SubscribeCardProps) {
           placeholderTextColor="#aaa"
           keyboardType="email-address"
           autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          accessibilityLabel="Email address"
           value={email}
           onChangeText={setEmail}
           onFocus={() => setFocused(true)}

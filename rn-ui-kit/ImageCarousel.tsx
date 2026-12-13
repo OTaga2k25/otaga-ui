@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -29,57 +29,56 @@ export function ImageCarousel({ persons, height = 340, style }: ImageCarouselPro
   const initial = Math.floor(persons.length / 2);
   const [active, setActive] = useState(initial);
 
-  const flexValues = useRef(
-    persons.map((_, i) =>
-      new Animated.Value(i === initial ? EXPANDED_FLEX : COLLAPSED_FLEX)
-    )
-  ).current;
+  // One pair of animated values per index, created on demand so the list can grow
+  const anims = useRef<{ flex: Animated.Value; text: Animated.Value }[]>([]);
+  const animFor = (i: number) => {
+    if (!anims.current[i]) {
+      const on = i === active;
+      anims.current[i] = {
+        flex: new Animated.Value(on ? EXPANDED_FLEX : COLLAPSED_FLEX),
+        text: new Animated.Value(on ? 1 : 0),
+      };
+    }
+    return anims.current[i];
+  };
 
-  const textOpacities = useRef(
-    persons.map((_, i) => new Animated.Value(i === initial ? 1 : 0))
-  ).current;
+  // Keep the active index valid if the list shrinks
+  useEffect(() => {
+    if (persons.length > 0 && active >= persons.length) handleSelect(persons.length - 1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persons.length]);
 
   const handleSelect = (index: number) => {
     if (index === active) return;
+    const prev = animFor(active);
+    const next = animFor(index);
 
     Animated.parallel([
       // Collapse old
-      Animated.spring(flexValues[active], {
-        toValue: COLLAPSED_FLEX,
-        useNativeDriver: false,
-        damping: 15,
-      }),
-      Animated.timing(textOpacities[active], {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: false,
-      }),
+      Animated.spring(prev.flex, { toValue: COLLAPSED_FLEX, useNativeDriver: false, damping: 15 }),
+      Animated.timing(prev.text, { toValue: 0, duration: 150, useNativeDriver: false }),
       // Expand new
-      Animated.spring(flexValues[index], {
-        toValue: EXPANDED_FLEX,
-        useNativeDriver: false,
-        damping: 15,
-      }),
-      Animated.timing(textOpacities[index], {
-        toValue: 1,
-        duration: 400,
-        delay: 150,
-        useNativeDriver: false,
-      }),
+      Animated.spring(next.flex, { toValue: EXPANDED_FLEX, useNativeDriver: false, damping: 15 }),
+      Animated.timing(next.text, { toValue: 1, duration: 400, delay: 150, useNativeDriver: false }),
     ]).start();
 
     setActive(index);
   };
+
+  if (persons.length === 0) return null;
 
   return (
     <View style={[styles.container, { height }, style]}>
       {persons.map((person, i) => {
         const isActive = active === i;
         return (
-          <Animated.View key={person.name} style={[styles.item, { flex: flexValues[i] }]}>
+          <Animated.View key={`${i}-${person.name}`} style={[styles.item, { flex: animFor(i).flex }]}>
             <TouchableOpacity
               activeOpacity={0.9}
               onPress={() => handleSelect(i)}
+              accessibilityRole="button"
+              accessibilityLabel={`${person.name}, ${person.title}`}
+              accessibilityState={{ selected: isActive }}
               style={StyleSheet.absoluteFill}
             >
               <Image
@@ -95,7 +94,7 @@ export function ImageCarousel({ persons, height = 340, style }: ImageCarouselPro
               <View style={[styles.gradient, { opacity: isActive ? 1 : 0 }]} />
 
               {/* Text */}
-              <Animated.View style={[styles.textWrap, { opacity: textOpacities[i] }]}>
+              <Animated.View style={[styles.textWrap, { opacity: animFor(i).text }]}>
                 <Text style={styles.personTitle}>{person.title}</Text>
                 <Text style={styles.personName}>{person.name}</Text>
               </Animated.View>

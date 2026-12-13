@@ -32,15 +32,23 @@ export function CardCarousel({
   autoPlayDelay = 3000,
   style,
 }: CardCarouselProps) {
-  const initial  = Math.floor(cards.length / 2);
+  const count    = cards.length;
+  const initial  = Math.floor(count / 2);
   const [active, setActive] = useState(initial);
   const [paused, setPaused] = useState(false);
   const scrollPos = useRef(new Animated.Value(initial)).current;
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const dragStart   = useRef(0);
+
+  // The PanResponder is created once, so it reads the live index and count through refs.
+  const activeRef = useRef(active);
+  const countRef  = useRef(count);
+  activeRef.current = active;
+  countRef.current  = count;
 
   const goTo = (index: number) => {
-    const safe = ((index % cards.length) + cards.length) % cards.length;
+    const n = countRef.current;
+    if (n === 0) return;
+    const safe = ((index % n) + n) % n;
+    activeRef.current = safe;
     setActive(safe);
     Animated.spring(scrollPos, {
       toValue: safe,
@@ -50,23 +58,31 @@ export function CardCarousel({
       stiffness: 120,
     }).start();
   };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+
+  // Keep the index valid if the list shrinks
+  useEffect(() => {
+    if (count > 0 && active >= count) goTo(count - 1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count]);
 
   useEffect(() => {
-    if (paused) return;
-    intervalRef.current = setInterval(() => goTo(active + 1), autoPlayDelay);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [paused, active, autoPlayDelay]);
+    if (paused || count < 2) return;
+    const id = setInterval(() => goToRef.current(activeRef.current + 1), autoPlayDelay);
+    return () => clearInterval(id);
+  }, [paused, active, autoPlayDelay, count]);
 
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: (_, g) => { dragStart.current = g.x0; },
       onPanResponderRelease: (_, g) => {
-        const dx = g.moveX - dragStart.current;
-        if (Math.abs(dx) > 60) goTo(active + (dx > 0 ? -1 : 1));
+        if (Math.abs(g.dx) > 60) goToRef.current(activeRef.current + (g.dx > 0 ? -1 : 1));
       },
     })
   ).current;
+
+  if (count === 0) return null;
 
   const GAP = cardWidth * 0.55;
 
@@ -127,13 +143,16 @@ export function CardCarousel({
 
       {/* Controls */}
       <View style={styles.controls}>
-        <TouchableOpacity style={styles.chevron} onPress={() => goTo(active - 1)} activeOpacity={0.75}>
+        <TouchableOpacity style={styles.chevron} onPress={() => goTo(active - 1)} activeOpacity={0.75}
+          accessibilityRole="button" accessibilityLabel="Previous card">
           <Text style={styles.chevronText}>‹</Text>
         </TouchableOpacity>
 
         <View style={styles.dots}>
           {cards.map((_, i) => (
-            <TouchableOpacity key={i} onPress={() => goTo(i)} activeOpacity={0.75}>
+            <TouchableOpacity key={i} onPress={() => goTo(i)} activeOpacity={0.75}
+              accessibilityRole="button" accessibilityLabel={`Go to card ${i + 1}`}
+              accessibilityState={{ selected: active === i }}>
               <View style={[
                 styles.dot,
                 active === i && styles.dotActive,
@@ -142,7 +161,8 @@ export function CardCarousel({
           ))}
         </View>
 
-        <TouchableOpacity style={styles.chevron} onPress={() => goTo(active + 1)} activeOpacity={0.75}>
+        <TouchableOpacity style={styles.chevron} onPress={() => goTo(active + 1)} activeOpacity={0.75}
+          accessibilityRole="button" accessibilityLabel="Next card">
           <Text style={styles.chevronText}>›</Text>
         </TouchableOpacity>
       </View>

@@ -24,8 +24,11 @@
     "access": "public"
   },
   "dependencies": {
-    "react": "*",
-    "react-native": "*",
+    "@otaga/shared-utils": "^1.3.5"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.72.0",
     "expo-linear-gradient": "*",
     "@expo/vector-icons": "*",
     "expo-symbols": "*"
