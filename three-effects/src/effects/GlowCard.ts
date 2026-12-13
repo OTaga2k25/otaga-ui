@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aspectOf, disposeScene, legacyAmbientLight, legacyPointLight, loadColorTexture, observeSize, stopObserving } from './utils';
 
 export interface GlowCardOptions {
   width?: number;
@@ -26,6 +27,7 @@ function makeGlowSprite(color: number): THREE.Sprite {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
   return new THREE.Sprite(mat);
 }
@@ -44,6 +46,7 @@ export class GlowCard {
   private opts: Required<GlowCardOptions>;
   private onMouseMoveBound: (e: MouseEvent) => void;
   private onResizeBound: () => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(container: HTMLElement, options: GlowCardOptions = {}) {
     this.container = container;
@@ -60,7 +63,7 @@ export class GlowCard {
     };
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(45, aspectOf(container), 0.1, 100);
     this.camera.position.z = 8;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -75,7 +78,7 @@ export class GlowCard {
     this.onMouseMoveBound = this.onMouseMove.bind(this);
     this.onResizeBound = this.onResize.bind(this);
     container.addEventListener('mousemove', this.onMouseMoveBound);
-    window.addEventListener('resize', this.onResizeBound);
+    this.resizeObserver = observeSize(container, this.onResizeBound);
 
     this.animate();
   }
@@ -85,7 +88,7 @@ export class GlowCard {
     const geo = new THREE.BoxGeometry(width, height, 0.06);
     const mat = image
       ? new THREE.MeshStandardMaterial({
-          map: new THREE.TextureLoader().load(image),
+          map: loadColorTexture(image),
           emissive: new THREE.Color(glowColor),
           emissiveIntensity: 0.15,
         })
@@ -108,11 +111,11 @@ export class GlowCard {
   }
 
   private addLights() {
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.3));
-    const glow = new THREE.PointLight(this.opts.glowColor, this.opts.glowIntensity * 2, 20);
+    this.scene.add(legacyAmbientLight(0xffffff, 0.3));
+    const glow = legacyPointLight(this.opts.glowColor, this.opts.glowIntensity * 2, 20);
     glow.position.set(0, 0, 3);
     this.scene.add(glow);
-    const rim = new THREE.PointLight(0xffffff, 0.8, 15);
+    const rim = legacyPointLight(0xffffff, 0.8, 15);
     rim.position.set(-3, 3, 5);
     this.scene.add(rim);
   }
@@ -126,6 +129,7 @@ export class GlowCard {
   private onResize() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    if (!w || !h) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -159,7 +163,8 @@ export class GlowCard {
   destroy() {
     cancelAnimationFrame(this.frameId);
     this.container.removeEventListener('mousemove', this.onMouseMoveBound);
-    window.removeEventListener('resize', this.onResizeBound);
+    stopObserving(this.resizeObserver, this.onResizeBound);
+    disposeScene(this.scene);
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

@@ -14,6 +14,13 @@ export interface ImageSwiperProps {
   style?: CSSProperties;
 }
 
+/** Shown when an image fails to load; inline so it never depends on another site. */
+const placeholder = (w: number, h: number) =>
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#2d3748"/><text x="50%" y="50%" fill="#e2e8f0" font-family="sans-serif" font-size="16" text-anchor="middle" dominant-baseline="middle">Image not found</text></svg>`
+  );
+
 export function ImageSwiper({
   cards,
   cardWidth  = 256,
@@ -25,10 +32,21 @@ export function ImageSwiper({
   const startX            = useRef(0);
   const currentX          = useRef(0);
   const rafId             = useRef<number | null>(null);
+  const swapTimer         = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [cardOrder, setCardOrder] = useState<number[]>(() =>
     Array.from({ length: cards.length }, (_, i) => i)
   );
+
+  // Rebuild the stack when the list changes, otherwise old indexes point past the end
+  const cardsKey = cards.map(c => c.id).join('|');
+  useEffect(() => {
+    setCardOrder(Array.from({ length: cards.length }, (_, i) => i));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardsKey]);
+
+  const order = cardOrder.filter(i => i < cards.length);
+  const hasCards = order.length > 0;
 
   const getCards = useCallback((): HTMLElement[] => {
     if (!stackRef.current) return [];
@@ -89,7 +107,7 @@ export function ImageSwiper({
       card.style.setProperty('--swipe-x', `${dir * cardWidth * 1.5}px`);
       card.style.setProperty('--swipe-rotate', `${dir * 15}deg`);
       card.style.opacity = '0';
-      setTimeout(() => setCardOrder(prev => [...prev.slice(1), prev[0]]), 300);
+      swapTimer.current = setTimeout(() => setCardOrder(prev => [...prev.slice(1), prev[0]]), 300);
     } else {
       applySwipe(0);
     }
@@ -98,27 +116,51 @@ export function ImageSwiper({
   useEffect(() => {
     const el = stackRef.current;
     if (!el) return;
-    const onDown  = (e: PointerEvent) => handleStart(e.clientX);
+    // Capture the pointer so a fast swipe that leaves the stack still finishes properly
+    const onDown  = (e: PointerEvent) => { el.setPointerCapture?.(e.pointerId); handleStart(e.clientX); };
     const onMove  = (e: PointerEvent) => handleMove(e.clientX);
     const onUp    = () => handleEnd();
-    el.addEventListener('pointerdown',  onDown);
-    el.addEventListener('pointermove',  onMove);
-    el.addEventListener('pointerup',    onUp);
-    el.addEventListener('pointerleave', onUp);
+    const onCancel = () => { currentX.current = startX.current; handleEnd(); };
+    el.addEventListener('pointerdown',   onDown);
+    el.addEventListener('pointermove',   onMove);
+    el.addEventListener('pointerup',     onUp);
+    el.addEventListener('pointercancel', onCancel);
     return () => {
-      el.removeEventListener('pointerdown',  onDown);
-      el.removeEventListener('pointermove',  onMove);
-      el.removeEventListener('pointerup',    onUp);
-      el.removeEventListener('pointerleave', onUp);
+      el.removeEventListener('pointerdown',   onDown);
+      el.removeEventListener('pointermove',   onMove);
+      el.removeEventListener('pointerup',     onUp);
+      el.removeEventListener('pointercancel', onCancel);
       if (rafId.current) cancelAnimationFrame(rafId.current);
     };
-  }, [handleStart, handleMove, handleEnd]);
+  }, [handleStart, handleMove, handleEnd, hasCards]);
 
   useEffect(() => { updatePositions(); }, [cardOrder, updatePositions]);
+  useEffect(() => () => { if (swapTimer.current) clearTimeout(swapTimer.current); }, []);
+
+  // Keyboard: arrow keys send the top card away
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const card = getActiveCard();
+    if (!card || isSwiping.current) return;
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    card.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
+    card.style.setProperty('--swipe-x', `${dir * cardWidth * 1.5}px`);
+    card.style.setProperty('--swipe-rotate', `${dir * 15}deg`);
+    card.style.opacity = '0';
+    swapTimer.current = setTimeout(() => setCardOrder(prev => [...prev.slice(1), prev[0]]), 300);
+  };
+
+  if (order.length === 0) return null;
 
   return (
     <div
       ref={stackRef}
+      tabIndex={0}
+      role="region"
+      aria-roledescription="card stack"
+      aria-label={`${cards[order[0]].title}. Swipe or use the arrow keys for the next card.`}
+      onKeyDown={onKeyDown}
       style={{
         position: 'relative',
         display: 'grid',
@@ -131,7 +173,7 @@ export function ImageSwiper({
         ...style,
       }}
     >
-      {cardOrder.map((originalIndex, displayIndex) => {
+      {order.map((originalIndex, displayIndex) => {
         const card = cards[originalIndex];
         return (
           <div
@@ -166,7 +208,7 @@ export function ImageSwiper({
               onError={e => {
                 const t = e.target as HTMLImageElement;
                 t.onerror = null;
-                t.src = `https://placehold.co/${cardWidth}x${cardHeight}/2d3748/e2e8f0?text=Image+Not+Found`;
+                t.src = placeholder(cardWidth, cardHeight);
               }}
             />
             <div style={{

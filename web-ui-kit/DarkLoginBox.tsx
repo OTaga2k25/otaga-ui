@@ -56,6 +56,10 @@ export function DarkLoginBox({ onSignIn, onGoogleSignIn, onSignUp, onForgotPassw
     cursor: 'pointer',
     transition: 'color 0.3s ease',
     fontSize: 12,
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    fontFamily: 'inherit',
   });
 
   return (
@@ -80,11 +84,14 @@ export function DarkLoginBox({ onSignIn, onGoogleSignIn, onSignUp, onForgotPassw
           background: conic-gradient(from 45deg, transparent 75%, #fff, transparent 100%);
           animation: dlb-spin 4s ease-in-out infinite;
         }
+        @media (prefers-reduced-motion: reduce) { .dlb-spinner { animation: none; } }
       `}</style>
       <div className="dlb-spinner" />
 
       {/* Inner box */}
-      <div style={{
+      <form
+        onSubmit={e => { e.preventDefault(); onSignIn?.(email, password); }}
+        style={{
         backgroundColor: '#272727',
         borderRadius: 24,
         padding: 28,
@@ -130,34 +137,35 @@ export function DarkLoginBox({ onSignIn, onGoogleSignIn, onSignUp, onForgotPassw
         </span>
 
         <input
-          type="email" placeholder="Email" value={email}
+          type="email" placeholder="Email" aria-label="Email" autoComplete="email" name="email" value={email}
           onChange={e => setEmail(e.target.value)}
           onFocus={() => setFocused('email')} onBlur={() => setFocused('')}
           style={inputStyle('email')}
         />
         <input
-          type="password" placeholder="Password" value={password}
+          type="password" placeholder="Password" aria-label="Password" autoComplete="current-password" name="password" value={password}
           onChange={e => setPassword(e.target.value)}
           onFocus={() => setFocused('pwd')} onBlur={() => setFocused('')}
           style={inputStyle('pwd')}
         />
 
         <button
+          type="submit"
           style={{ ...btnStyle('signin'), marginTop: 5 } as CSSProperties}
           onMouseEnter={() => setHover('signin')}
           onMouseLeave={() => setHover('')}
-          onClick={() => onSignIn?.(email, password)}
         >
           Sign In
         </button>
 
         <button
+          type="button"
           style={btnStyle('google') as CSSProperties}
           onMouseEnter={() => setHover('google')}
           onMouseLeave={() => setHover('')}
           onClick={onGoogleSignIn}
         >
-          <svg viewBox="-3 0 262 262" height="16" xmlns="http://www.w3.org/2000/svg">
+          <svg aria-hidden="true" viewBox="-3 0 262 262" height="16" xmlns="http://www.w3.org/2000/svg">
             <path d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622 38.755 30.023 2.685.268c24.659-22.774 38.875-56.282 38.875-96.027" fill="#4285F4" />
             <path d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055-34.523 0-63.824-22.773-74.269-54.25l-1.531.13-40.298 31.187-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1" fill="#34A853" />
             <path d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82 0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602l42.356-32.782" fill="#FBBC05" />
@@ -168,25 +176,27 @@ export function DarkLoginBox({ onSignIn, onGoogleSignIn, onSignUp, onForgotPassw
 
         <p style={{ width: '100%', textAlign: 'left', color: 'rgba(255,255,255,0.5)', fontSize: 12, margin: 0 }}>
           Don't have an account?{' '}
-          <span
+          <button
+            type="button"
             style={linkStyle('signup')}
             onMouseEnter={() => setHover('signup')}
             onMouseLeave={() => setHover('')}
             onClick={onSignUp}
           >
             Sign up, it's free!
-          </span>
+          </button>
           <br />
-          <span
+          <button
+            type="button"
             style={linkStyle('forgot')}
             onMouseEnter={() => setHover('forgot')}
             onMouseLeave={() => setHover('')}
             onClick={onForgotPassword}
           >
             Forgot password?
-          </span>
+          </button>
         </p>
-      </div>
+      </form>
     </div>
   );
 }

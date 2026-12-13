@@ -43,13 +43,20 @@ export function BrutalistTaskCard({
   accent = 'SYS//TASK_MANAGER',
   style,
 }: BrutalistTaskCardProps) {
-  const [hovered, setHovered] = useState(false);
+  // Opens on hover (mouse), on tap (touch) or when anything inside has keyboard focus
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [tapOpen, setTapOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const hovered = hoverOpen || tapOpen || focusOpen;
+
   const [checked, setChecked] = useState<Record<string, boolean>>(
     () => Object.fromEntries(tasks.map(t => [t.id, t.defaultChecked ?? false]))
   );
 
-  const toggle = (id: string) =>
-    setChecked(prev => ({ ...prev, [id]: !prev[id] }));
+  // Tasks added later fall back to their own defaultChecked
+  const isChecked = (t: TaskItem) => checked[t.id] ?? t.defaultChecked ?? false;
+  const toggle = (t: TaskItem) =>
+    setChecked(prev => ({ ...prev, [t.id]: !(prev[t.id] ?? t.defaultChecked ?? false) }));
 
   const spring = '0.6s cubic-bezier(0.19,1,0.22,1)';
   const bounce = '0.6s cubic-bezier(0.68,-0.55,0.265,1.55)';
@@ -57,8 +64,14 @@ export function BrutalistTaskCard({
   return (
     <div
       style={{ position: 'relative', width: 300, height: hovered ? 300 : 110, transition: `height ${spring}`, cursor: 'pointer', ...style }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onPointerEnter={e => { if (e.pointerType === 'mouse') setHoverOpen(true); }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse') setHoverOpen(false); }}
+      onPointerUp={e => {
+        // Tapping the closed card opens it; taps on tasks inside don't close it
+        if (e.pointerType !== 'mouse' && !tapOpen) setTapOpen(true);
+      }}
+      onFocus={() => setFocusOpen(true)}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { setFocusOpen(false); setTapOpen(false); } }}
     >
       {/* Slab backgrounds */}
       <div style={{
@@ -112,7 +125,10 @@ export function BrutalistTaskCard({
           </div>
 
           {/* Todo grid */}
-          <div style={{
+          <div
+            role="group"
+            aria-label={title}
+            style={{
             position: 'absolute', inset: 0,
             display: 'grid', gridTemplateRows: `repeat(${tasks.length}, 1fr)`,
             gap: 10, padding: '20px 14px 14px',
@@ -121,50 +137,61 @@ export function BrutalistTaskCard({
             transition: `all ${bounce}`,
           }}>
             {tasks.map(task => {
-              const isChecked = checked[task.id];
+              const done = isChecked(task);
               return (
-                <div key={task.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', paddingLeft: 5 }}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={done}
+                  key={task.id}
+                  onClick={() => toggle(task)}
+                  style={{
+                    position: 'relative', display: 'flex', alignItems: 'center',
+                    background: 'none', border: 'none', padding: '0 0 0 5px', margin: 0,
+                    cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit',
+                  }}
+                >
                   {/* Custom checkbox */}
-                  <div
-                    onClick={() => toggle(task.id)}
+                  <span
+                    aria-hidden="true"
                     style={{
                       position: 'absolute', left: -15,
                       width: 20, height: 20, flexShrink: 0,
-                      border: `4px solid ${isChecked ? '#f9f4f4' : '#d0cbcb'}`,
-                      backgroundColor: isChecked ? '#be0202' : 'transparent',
+                      border: `4px solid ${done ? '#f9f4f4' : '#d0cbcb'}`,
+                      backgroundColor: done ? '#be0202' : 'transparent',
                       cursor: 'crosshair',
                       transition: 'all 0.3s ease',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
                   >
-                    {isChecked && (
-                      <div style={{
+                    {done && (
+                      <span style={{
+                        display: 'block',
                         width: 8, height: 14,
                         borderRight: '3px solid #faf7f7',
                         borderBottom: '2px solid #faf7f7',
                         transform: 'rotate(45deg) translate(-1px,-2px)',
                       }} />
                     )}
-                  </div>
+                  </span>
 
                   {/* Label */}
                   <span
-                    onClick={() => toggle(task.id)}
                     style={{
-                      color: isChecked ? '#f60101' : '#fbf9f9',
+                      color: done ? '#f60101' : '#fbf9f9',
                       fontFamily: 'Arial, monospace',
                       fontSize: 15,
                       letterSpacing: 1,
                       cursor: 'crosshair',
                       paddingLeft: 25,
-                      textDecoration: isChecked ? 'line-through' : 'none',
-                      transform: isChecked ? 'translateX(-4px)' : 'none',
+                      textDecoration: done ? 'line-through' : 'none',
+                      transform: done ? 'translateX(-4px)' : 'none',
                       transition: 'all 0.3s cubic-bezier(0.68,-0.55,0.265,1.55)',
                     }}
                   >
                     {task.label}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>

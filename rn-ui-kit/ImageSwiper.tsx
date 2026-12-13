@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -33,9 +33,19 @@ export function ImageSwiper({
     Array.from({ length: cards.length }, (_, i) => i)
   );
 
+  // Rebuild the stack when the list changes, otherwise old indexes point past the end
+  const cardsKey = cards.map((c) => c.id).join('|');
+  useEffect(() => {
+    setOrder(Array.from({ length: cards.length }, (_, i) => i));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardsKey]);
+
   // Single shared position for the top card — reset after each swipe
   const position  = useRef(new Animated.ValueXY()).current;
-  const THRESHOLD = cardWidth / 3;
+
+  // The PanResponder is created once, so it reads the size through a ref
+  const cardWidthRef = useRef(cardWidth);
+  cardWidthRef.current = cardWidth;
 
   const rotate = position.x.interpolate({
     inputRange: [-cardWidth, 0, cardWidth],
@@ -58,10 +68,11 @@ export function ImageSwiper({
         { useNativeDriver: false }
       ),
       onPanResponderRelease: (_, gesture) => {
-        if (Math.abs(gesture.dx) > THRESHOLD) {
+        const width = cardWidthRef.current;
+        if (Math.abs(gesture.dx) > width / 3) {
           const dir = Math.sign(gesture.dx);
           Animated.timing(position, {
-            toValue: { x: dir * cardWidth * 2, y: gesture.dy },
+            toValue: { x: dir * width * 2, y: gesture.dy },
             duration: 280,
             useNativeDriver: false,
           }).start(() => {
@@ -76,10 +87,16 @@ export function ImageSwiper({
           }).start();
         }
       },
+      onPanResponderTerminate: () => {
+        Animated.spring(position, { toValue: { x: 0, y: 0 }, useNativeDriver: false, friction: 5 }).start();
+      },
     })
   ).current;
 
-  const visible = order.slice(0, Math.min(4, order.length));
+  const visible = order
+    .filter((i) => i < cards.length)
+    .slice(0, Math.min(4, cards.length));
+  if (visible.length === 0) return null;
 
   return (
     <View style={[styles.container, { width: cardWidth + 32, height: cardHeight + 50 }, style]}>

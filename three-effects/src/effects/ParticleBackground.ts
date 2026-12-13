@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aspectOf, disposeScene, observeSize, stopObserving } from './utils';
 
 export interface ParticleBackgroundOptions {
   count?: number;
@@ -24,6 +25,7 @@ export class ParticleBackground {
   private opts: Required<ParticleBackgroundOptions>;
   private velocities!: Float32Array;
   private onResizeBound: () => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(container: HTMLElement, options: ParticleBackgroundOptions = {}) {
     this.container = container;
@@ -44,7 +46,7 @@ export class ParticleBackground {
       this.scene.background = new THREE.Color(this.opts.backgroundColor);
     }
 
-    this.camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(60, aspectOf(container), 0.1, 100);
     this.camera.position.z = 12;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: this.opts.backgroundColor === null });
@@ -56,7 +58,7 @@ export class ParticleBackground {
     if (this.opts.connected) this.buildLines();
 
     this.onResizeBound = this.onResize.bind(this);
-    window.addEventListener('resize', this.onResizeBound);
+    this.resizeObserver = observeSize(container, this.onResizeBound);
     this.animate();
   }
 
@@ -134,6 +136,7 @@ export class ParticleBackground {
   private onResize() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    if (!w || !h) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -164,7 +167,8 @@ export class ParticleBackground {
 
   destroy() {
     cancelAnimationFrame(this.frameId);
-    window.removeEventListener('resize', this.onResizeBound);
+    stopObserving(this.resizeObserver, this.onResizeBound);
+    disposeScene(this.scene);
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

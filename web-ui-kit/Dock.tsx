@@ -16,6 +16,12 @@ export interface DockProps {
   style?: CSSProperties;
 }
 
+const linkStyle: CSSProperties = {
+  display: 'flex', width: '100%', height: '100%',
+  alignItems: 'center', justifyContent: 'center',
+  textDecoration: 'none',
+};
+
 export function Dock({
   items,
   iconSize       = 36,
@@ -23,24 +29,36 @@ export function Dock({
   iconDistance   = 140,
   style,
 }: DockProps) {
-  const [mouseX, setMouseX] = useState<number | null>(null);
+  const [sizes, setSizes] = useState<number[] | null>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  // Item centres measured at rest, so magnification doesn't feed back into the layout it measures
+  const centres = useRef<number[]>([]);
 
-  const getSize = (index: number): number => {
-    if (mouseX === null) return iconSize;
-    const el = itemRefs.current[index];
-    if (!el) return iconSize;
-    const rect = el.getBoundingClientRect();
-    const center = rect.x + rect.width / 2;
-    const dist = Math.abs(mouseX - center);
+  const sizeFor = (mouseX: number, centre: number) => {
+    const dist = Math.abs(mouseX - centre);
     if (dist >= iconDistance) return iconSize;
     return iconSize + (iconMagnification - iconSize) * (1 - dist / iconDistance);
   };
 
+  const onMouseEnter = () => {
+    centres.current = itemRefs.current.map(el => {
+      if (!el) return Number.NaN;
+      const r = el.getBoundingClientRect();
+      return r.x + r.width / 2;
+    });
+  };
+
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!centres.current.length) onMouseEnter();
+    setSizes(centres.current.map(c => (Number.isNaN(c) ? iconSize : sizeFor(e.clientX, c))));
+  };
+
   return (
     <div
-      onMouseMove={e => setMouseX(e.clientX)}
-      onMouseLeave={() => setMouseX(null)}
+      role="toolbar"
+      onMouseEnter={onMouseEnter}
+      onMouseMove={onMouseMove}
+      onMouseLeave={() => { setSizes(null); centres.current = []; }}
       style={{
         display: 'inline-flex',
         height: 58,
@@ -56,7 +74,7 @@ export function Dock({
       }}
     >
       {items.map((item, i) => {
-        const size = getSize(i);
+        const size = sizes?.[i] ?? iconSize;
         const Icon = item.icon;
         return (
           <div
@@ -73,18 +91,28 @@ export function Dock({
               transition: 'width 0.12s cubic-bezier(0.34,1.56,0.64,1), height 0.12s cubic-bezier(0.34,1.56,0.64,1)',
             }}
           >
-            <a
-              href={item.href ?? '#'}
-              style={{
-                display: 'flex', width: '100%', height: '100%',
-                alignItems: 'center', justifyContent: 'center',
-                textDecoration: 'none',
-              }}
-              onClick={item.onClick ? e => { e.preventDefault(); item.onClick?.(); } : undefined}
-              title={item.name}
-            >
-              <Icon style={{ width: '72%', height: '72%', color: '#52525b' }} />
-            </a>
+            {item.href ? (
+              <a
+                href={item.href}
+                aria-label={item.name}
+                title={item.name}
+                style={linkStyle}
+                onClick={item.onClick ? e => { e.preventDefault(); item.onClick?.(); } : undefined}
+              >
+                <Icon style={{ width: '72%', height: '72%', color: '#52525b' }} />
+              </a>
+            ) : (
+              // No href: a real button, so clicking doesn't jump the page to "#"
+              <button
+                type="button"
+                aria-label={item.name}
+                title={item.name}
+                style={{ ...linkStyle, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                onClick={item.onClick}
+              >
+                <Icon style={{ width: '72%', height: '72%', color: '#52525b' }} />
+              </button>
+            )}
           </div>
         );
       })}

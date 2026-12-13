@@ -31,6 +31,9 @@ export function CartButton({
   const containerRef = useRef<HTMLDivElement>(null);
   const startX       = useRef(0);
   const dragging     = useRef(false);
+  const resetTimer   = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); }, []);
 
   // Track real container width via ResizeObserver
   useEffect(() => {
@@ -65,18 +68,36 @@ export function CartButton({
     setTranslateX(Math.max(0, Math.min(swipeLimit, e.clientX - startX.current)));
   };
 
+  const complete = () => {
+    setTransitioning(true);
+    setTranslateX(swipeLimit);
+    setIsAdded(true);
+    onAddToCart?.();
+    resetTimer.current = setTimeout(() => { setIsAdded(false); setTranslateX(0); }, 2000);
+  };
+
   const onPointerUp = () => {
     if (!dragging.current) return;
     dragging.current = false;
-    setTransitioning(true);
     if (translateX > swipeLimit * 0.7) {
-      setTranslateX(swipeLimit);
-      setIsAdded(true);
-      onAddToCart?.();
-      setTimeout(() => { setIsAdded(false); setTranslateX(0); }, 2000);
+      complete();
     } else {
+      setTransitioning(true);
       setTranslateX(0);
     }
+  };
+
+  const onPointerCancel = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setTransitioning(true);
+    setTranslateX(0);
+  };
+
+  // Keyboard users can't swipe: Enter or Space completes the action
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (isAdded) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); complete(); }
   };
 
   const progress = translateX / (swipeLimit || 1);
@@ -116,6 +137,12 @@ export function CartButton({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onKeyDown={onKeyDown}
+        role="button"
+        tabIndex={isAdded ? -1 : 0}
+        aria-label={isAdded ? 'Added to cart' : `${label} (swipe right, or press Enter)`}
+        aria-disabled={isAdded}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -149,6 +176,8 @@ export function CartButton({
 
       {/* Bag button */}
       <button
+        type="button"
+        aria-label="Open bag"
         onClick={onBagPress}
         style={{
           marginLeft: 'auto',

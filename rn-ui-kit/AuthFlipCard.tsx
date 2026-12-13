@@ -53,7 +53,8 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
           <Text style={[styles.label, { textDecorationLine: !isSignUp ? 'underline' : 'none' }]}>Log in</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={toggle} style={styles.sliderWrap} activeOpacity={0.9}>
+        <TouchableOpacity onPress={toggle} style={styles.sliderWrap} activeOpacity={0.9}
+          accessibilityRole="switch" accessibilityLabel="Sign up" accessibilityState={{ checked: isSignUp }}>
           <Animated.View style={[styles.track, { backgroundColor: trackColor as any }]} />
           <Animated.View style={[styles.thumb, { transform: [{ translateX: thumbX }] }]} />
         </TouchableOpacity>
@@ -66,14 +67,21 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
       {/* ── Card ── */}
       <View style={styles.cardWrap}>
         {/* Front — Log in */}
-        <Animated.View style={[
-          styles.face,
-          { opacity: frontOpacity, transform: [{ rotateY: cardRotate }] },
-        ]}>
+        {/* The hidden face must not receive touches, or it steals taps from the visible one */}
+        <Animated.View
+          pointerEvents={isSignUp ? 'none' : 'auto'}
+          importantForAccessibility={isSignUp ? 'no-hide-descendants' : 'auto'}
+          accessibilityElementsHidden={isSignUp}
+          style={[
+            styles.face,
+            { opacity: frontOpacity, transform: [{ rotateY: cardRotate }] },
+          ]}
+        >
           <Text style={styles.title}>Log in</Text>
           <View style={styles.form}>
             <TextInput
               placeholder="Email" keyboardType="email-address" autoCapitalize="none"
+              autoComplete="email" textContentType="emailAddress"
               value={loginEmail} onChangeText={setLoginEmail}
               onFocus={() => setFocused('le')} onBlur={() => setFocused('')}
               style={[styles.input, { borderColor: inputBorder('le') }]}
@@ -81,6 +89,7 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
             />
             <TextInput
               placeholder="Password" secureTextEntry
+              autoComplete="password" textContentType="password"
               value={loginPwd} onChangeText={setLoginPwd}
               onFocus={() => setFocused('lp')} onBlur={() => setFocused('')}
               style={[styles.input, { borderColor: inputBorder('lp') }]}
@@ -97,14 +106,20 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
         </Animated.View>
 
         {/* Back — Sign up */}
-        <Animated.View style={[
-          styles.face,
-          { opacity: backOpacity, transform: [{ rotateY: backRotate }] },
-        ]}>
+        <Animated.View
+          pointerEvents={isSignUp ? 'auto' : 'none'}
+          importantForAccessibility={isSignUp ? 'auto' : 'no-hide-descendants'}
+          accessibilityElementsHidden={!isSignUp}
+          style={[
+            styles.face,
+            { opacity: backOpacity, transform: [{ rotateY: backRotate }] },
+          ]}
+        >
           <Text style={styles.title}>Sign up</Text>
           <View style={styles.form}>
             <TextInput
               placeholder="Name" autoCapitalize="words"
+              autoComplete="name" textContentType="name"
               value={signName} onChangeText={setSignName}
               onFocus={() => setFocused('sn')} onBlur={() => setFocused('')}
               style={[styles.input, { borderColor: inputBorder('sn') }]}
@@ -112,6 +127,7 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
             />
             <TextInput
               placeholder="Email" keyboardType="email-address" autoCapitalize="none"
+              autoComplete="email" textContentType="emailAddress"
               value={signEmail} onChangeText={setSignEmail}
               onFocus={() => setFocused('se')} onBlur={() => setFocused('')}
               style={[styles.input, { borderColor: inputBorder('se') }]}
@@ -119,6 +135,7 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
             />
             <TextInput
               placeholder="Password" secureTextEntry
+              autoComplete="new-password" textContentType="newPassword"
               value={signPwd} onChangeText={setSignPwd}
               onFocus={() => setFocused('sp')} onBlur={() => setFocused('')}
               style={[styles.input, { borderColor: inputBorder('sp') }]}
@@ -140,7 +157,7 @@ export function AuthFlipCard({ onLogin, onSignUp }: AuthFlipCardProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper:    { fontFamily: 'sans-serif', alignItems: 'center' },
+  wrapper:    { alignItems: 'center' },
   toggleRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 },
   label:      { fontSize: 14, fontWeight: '600', color: MAIN },
   sliderWrap: { width: 50, height: 20, position: 'relative', justifyContent: 'center' },

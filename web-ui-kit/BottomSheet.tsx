@@ -39,12 +39,23 @@ export function BottomSheet({
     }
   }, [visible, persistent, minH]);
 
-  // Prevent body scroll when open
+  const isOpenModal = visible && !persistent;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Lock page scroll only while the modal sheet is open (a persistent sheet leaves the page usable),
+  // restoring whatever overflow the page had before
   useEffect(() => {
-    if (visible || persistent) document.body.style.overflow = 'hidden';
-    else document.body.style.overflow = '';
-    return () => { document.body.style.overflow = ''; };
-  }, [visible, persistent]);
+    if (!isOpenModal) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current?.(); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isOpenModal]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     setDragging(true);
@@ -60,6 +71,7 @@ export function BottomSheet({
   };
 
   const onPointerUp = () => {
+    if (!dragging) return;
     setDragging(false);
     const mid = (minH + maxH) / 2;
     if (!persistent && sheetH < minH * 0.5) {
@@ -78,7 +90,10 @@ export function BottomSheet({
         position: 'fixed',
         inset: 0,
         zIndex: 150,
-        pointerEvents: isVisible ? 'all' : 'none',
+        overflow: 'hidden', // a closed (zero-height) sheet must not paint its content below the screen
+        // The full-screen layer only blocks the page while the modal sheet is open;
+        // a persistent sheet lets clicks through to the page around it
+        pointerEvents: isOpenModal ? 'auto' : 'none',
       }}
     >
       {/* Backdrop */}
@@ -97,7 +112,12 @@ export function BottomSheet({
 
       {/* Sheet */}
       <div
+        role={persistent ? 'region' : 'dialog'}
+        aria-modal={persistent ? undefined : true}
+        aria-hidden={!isVisible}
+        ref={(el) => { if (el) el.inert = !isVisible; }}
         style={{
+          pointerEvents: isVisible ? 'auto' : 'none',
           position: 'absolute',
           bottom: 0,
           left: 0,
@@ -118,6 +138,7 @@ export function BottomSheet({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
           style={{
             width: '100%',
             display: 'flex',

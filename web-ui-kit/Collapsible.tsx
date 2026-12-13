@@ -1,5 +1,5 @@
 'use client';
-import { CSSProperties, PropsWithChildren, useState } from 'react';
+import { CSSProperties, PropsWithChildren, useId, useState } from 'react';
 import { Icon } from './Icon';
 import { ThemedText } from './ThemedText';
 import { useColorScheme } from './use-color-scheme';
@@ -9,10 +9,14 @@ export function Collapsible({ title, children }: PropsWithChildren<{ title: stri
   const [open, setOpen] = useState(false);
   const scheme = useColorScheme();
   const iconColor = Colors[scheme].icon;
+  const contentId = useId();
 
   return (
     <div>
       <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={contentId}
         onClick={() => setOpen((v) => !v)}
         style={{
           display: 'flex',
@@ -38,16 +42,20 @@ export function Collapsible({ title, children }: PropsWithChildren<{ title: stri
         <ThemedText type="defaultSemiBold">{title}</ThemedText>
       </button>
 
+      {/* grid-template-rows 0fr → 1fr animates to the real content height, with no max-height cap */}
       <div
+        id={contentId}
+        aria-hidden={!open}
+        ref={(el) => { if (el) el.inert = !open; }}
         style={{
-          overflow: 'hidden',
-          maxHeight: open ? 500 : 0,
-          transition: 'max-height 0.3s ease',
+          display: 'grid',
+          gridTemplateRows: open ? '1fr' : '0fr',
+          transition: 'grid-template-rows 0.3s ease, margin-top 0.3s ease',
           marginTop: open ? 6 : 0,
           marginLeft: 24,
         } as CSSProperties}
       >
-        {children}
+        <div style={{ overflow: 'hidden', minHeight: 0 }}>{children}</div>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 'use client';
-import { CSSProperties, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 
 export type BuyButtonProps = {
@@ -24,6 +24,9 @@ export function BuyButton({
   const containerRef = useRef<HTMLDivElement>(null);
   const startX = useRef(0);
   const dragging = useRef(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); }, []);
 
   const padding = containerH * 0.1;
   const innerSize = containerH - padding * 2;
@@ -49,19 +52,36 @@ export function BuyButton({
     setTranslateX(Math.max(0, Math.min(limit, e.clientX - startX.current)));
   };
 
+  const complete = () => {
+    setTransitioning(true);
+    setTranslateX(getSwipeLimit());
+    setIsBought(true);
+    onBuy?.();
+    resetTimer.current = setTimeout(() => { setIsBought(false); setTranslateX(0); }, 2000);
+  };
+
   const onPointerUp = () => {
     if (!dragging.current) return;
     dragging.current = false;
-    setTransitioning(true);
-    const limit = getSwipeLimit();
-    if (translateX > limit * 0.8) {
-      setTranslateX(limit);
-      setIsBought(true);
-      onBuy?.();
-      setTimeout(() => { setIsBought(false); setTranslateX(0); }, 2000);
+    if (translateX > getSwipeLimit() * 0.8) {
+      complete();
     } else {
+      setTransitioning(true);
       setTranslateX(0);
     }
+  };
+
+  const onPointerCancel = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setTransitioning(true);
+    setTranslateX(0);
+  };
+
+  // Keyboard users can't swipe: Enter or Space completes the action
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (isBought) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); complete(); }
   };
 
   const progress = translateX / (getSwipeLimit() || 1);
@@ -111,6 +131,12 @@ export function BuyButton({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onKeyDown={onKeyDown}
+        role="button"
+        tabIndex={isBought ? -1 : 0}
+        aria-label={isBought ? 'Purchased' : `${label} (swipe right, or press Enter)`}
+        aria-disabled={isBought}
         style={{
           display: 'flex',
           alignItems: 'center',

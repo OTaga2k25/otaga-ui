@@ -1,0 +1,14 @@
+{
+  "name": "otaga-ui-monorepo",
+  "private": true,
+  "workspaces": [
+    "shared-utils",
+    "rn-ui-kit",
+    "web-ui-kit",
+    "three-effects",
+    "cli"
+  ],
+  "scripts": {
+    "build": "npm run build -w @otaga/shared-utils && npm run build -w @otaga/rn-ui-kit -w @otaga/web-ui-kit -w @otaga/three-effects -w otaga-ui"
+  }
+}

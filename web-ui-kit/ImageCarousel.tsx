@@ -13,8 +13,19 @@ export interface ImageCarouselProps {
   style?: CSSProperties;
 }
 
+/** Shown when an image fails to load; inline so it never depends on another site. */
+const PLACEHOLDER_SRC =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="590" height="640"><rect width="100%" height="100%" fill="#1e1e1e"/><text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="24" text-anchor="middle" dominant-baseline="middle">Missing</text></svg>'
+  );
+
 export function ImageCarousel({ persons, height = 480, style }: ImageCarouselProps) {
   const [active, setActive] = useState(Math.floor(persons.length / 2));
+  const count = persons.length;
+  // Width of each collapsed item; with one person there is nothing collapsed (avoids dividing by zero)
+  const collapsedWidth = count > 1 ? `${(100 - 48 - 1.5 * (count - 1)) / (count - 1)}%` : '0%';
+  const activeWidth = count > 1 ? '48%' : '100%';
   const listRef = useRef<HTMLUListElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -31,6 +42,13 @@ export function ImageCarousel({ persons, height = 480, style }: ImageCarouselPro
   };
 
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+
+  // Keep the active index valid if the list shrinks
+  useEffect(() => {
+    if (count > 0 && active >= count) setActive(count - 1);
+  }, [count, active]);
+
+  if (count === 0) return null;
 
   return (
     <div style={{ width: '100%', fontFamily: 'sans-serif', ...style }}>
@@ -52,19 +70,29 @@ export function ImageCarousel({ persons, height = 480, style }: ImageCarouselPro
             const isActive = active === index;
             return (
               <li
-                key={person.name}
-                onClick={() => handleSelect(index)}
+                key={`${index}-${person.name}`}
                 style={{
                   position: 'relative',
                   flexShrink: 0,
-                  width: isActive ? '48%' : `${(100 - 48 - 1.5 * (persons.length - 1)) / (persons.length - 1)}%`,
-                  cursor: 'pointer',
+                  width: isActive ? activeWidth : collapsedWidth,
                   transition: 'width var(--item-transition, 300ms ease-in)',
                   borderRadius: 16,
                   overflow: 'hidden',
                 }}
               >
-                <div style={{
+                <button
+                  type="button"
+                  onClick={() => handleSelect(index)}
+                  aria-pressed={isActive}
+                  aria-label={`${person.name}, ${person.title}`}
+                  style={{
+                  display: 'block',
+                  padding: 0,
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'inherit',
+                  font: 'inherit',
+                  textAlign: 'left',
                   position: 'relative',
                   width: '100%',
                   height: '100%',
@@ -88,11 +116,11 @@ export function ImageCarousel({ persons, height = 480, style }: ImageCarouselPro
                       filter: isActive ? 'grayscale(0)' : 'grayscale(1)',
                       userSelect: 'none', pointerEvents: 'none',
                     }}
-                    onError={e => { (e.target as HTMLImageElement).src = 'https://placehold.co/590x640/1e1e1e/fff?text=Missing'; }}
+                    onError={e => { const t = e.currentTarget; t.onerror = null; t.src = PLACEHOLDER_SRC; }}
                   />
 
                   {/* Gradient overlay */}
-                  <div style={{
+                  <span style={{ display: 'block',
                     position: 'absolute', inset: 0,
                     background: 'linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.3) 40%, transparent 100%)',
                     opacity: isActive ? 1 : 0,
@@ -100,7 +128,7 @@ export function ImageCarousel({ persons, height = 480, style }: ImageCarouselPro
                   }} />
 
                   {/* Text */}
-                  <div style={{
+                  <span style={{ display: 'block',
                     position: 'absolute', bottom: 0, left: 0, width: '100%',
                     padding: 24,
                     transform: isActive ? 'translateY(0)' : 'translateY(32px)',
@@ -108,14 +136,14 @@ export function ImageCarousel({ persons, height = 480, style }: ImageCarouselPro
                     transition: 'transform 0.7s ease, opacity 0.7s ease',
                     color: '#fff',
                   }}>
-                    <p style={{ margin: '0 0 4px', fontSize: 11, fontWeight: 300, textTransform: 'uppercase', letterSpacing: '0.15em', color: '#e5e7eb' }}>
+                    <span style={{ display: 'block', margin: '0 0 4px', fontSize: 11, fontWeight: 300, textTransform: 'uppercase', letterSpacing: '0.15em', color: '#e5e7eb' }}>
                       {person.title}
-                    </p>
-                    <p style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', textShadow: '2px 2px 8px rgba(0,0,0,0.8)' }}>
+                    </span>
+                    <span style={{ display: 'block', margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', textShadow: '2px 2px 8px rgba(0,0,0,0.8)' }}>
                       {person.name}
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
               </li>
             );
           })}

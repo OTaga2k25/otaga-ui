@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 export type WelcomeBackFormProps = {
   onLogin?: (email: string, password: string) => void;
@@ -23,13 +24,14 @@ export function WelcomeBackForm({ onLogin, onSignUp, onForgotPassword, onApple, 
         <TextInput
           placeholder="Email" placeholderTextColor="#c0c0c0"
           keyboardType="email-address" autoCapitalize="none"
+          autoComplete="email" textContentType="emailAddress"
           value={email} onChangeText={setEmail}
           onFocus={() => setFocused('email')} onBlur={() => setFocused('')}
           style={[styles.input, focused === 'email' && styles.inputFocused]}
         />
         <TextInput
           placeholder="Password" placeholderTextColor="#c0c0c0"
-          secureTextEntry
+          secureTextEntry autoComplete="password" textContentType="password"
           value={password} onChangeText={setPassword}
           onFocus={() => setFocused('pwd')} onBlur={() => setFocused('')}
           style={[styles.input, focused === 'pwd' && styles.inputFocused]}
@@ -44,12 +46,12 @@ export function WelcomeBackForm({ onLogin, onSignUp, onForgotPassword, onApple, 
 
       <Text style={styles.signUpText}>
         Don't have an account?{' '}
-        <Text style={styles.signUpLink} onPress={onSignUp}>Sign up</Text>
+        <Text style={styles.signUpLink} onPress={onSignUp} accessibilityRole="link">Sign up</Text>
       </Text>
 
       <View style={styles.socialContainer}>
         <TouchableOpacity style={styles.appleBtn} activeOpacity={0.8} onPress={onApple}>
-          <Text style={styles.appleIcon}></Text>
+          <Ionicons name="logo-apple" size={16} color="#fff" />
           <Text style={styles.appleBtnText}>Log in with Apple</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.googleBtn} activeOpacity={0.8} onPress={onGoogle}>
@@ -116,7 +118,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#000', borderWidth: 2, borderColor: '#000',
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3,
   },
-  appleIcon: { fontSize: 16, color: '#fff' },
   appleBtnText: { fontSize: 11, color: '#fff' },
   googleBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,

@@ -23,6 +23,8 @@ const ICONS: Record<string, string[]> = {
   'chevron.up':       ['M18 15l-6-6-6 6'],
   'chevron.down':     ['M6 9l6 6 6-6'],
   'line.3.horizontal':['M3 12h18', 'M3 6h18', 'M3 18h18'],
+  'paperplane.fill':  ['M22 2L11 13', 'M22 2l-7 20-4-9-9-4 20-7z'],
+  'chevron.left.forwardslash.chevron.right':['M16 18l6-6-6-6', 'M8 6l-6 6 6 6'],
 
   /* ── Actions ── */
   'plus':             ['M12 5v14', 'M5 12h14'],
@@ -48,7 +50,7 @@ const ICONS: Record<string, string[]> = {
   'wand.and.rays':    ['M15 4V2', 'M15 16v-2', 'M8 9H2', 'M20 9h-2', 'M17.8 11.8L19 13', 'M15 9h0', 'M17.8 6.2L19 5', 'M3 21L12 12'],
   'sparkles':         ['M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3z', 'M5 3l.5 1.5L7 5l-1.5.5L5 7l-.5-1.5L3 5l1.5-.5L5 3z', 'M19 13l.5 1.5 1.5.5-1.5.5L19 17l-.5-1.5L17 15l1.5-.5L19 13z'],
   'arrow.clockwise':  ['M23 4v6h-6', 'M20.49 15a9 9 0 11-2.12-9.36L23 10'],
-  'arrow.counterclockwise':['M1 4v6h6', 'M3.51 9a9 9 0 1014.85-3.36L23 10... M3.51 9A9 9 0 103.36 14.85'],
+  'arrow.counterclockwise':['M1 4v6h6', 'M3.51 15a9 9 0 102.13-9.36L1 10'],
   'slider.horizontal.3':['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'],
 
   /* ── Content ── */
@@ -59,7 +61,7 @@ const ICONS: Record<string, string[]> = {
   'camera.fill':      ['M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z', 'M12 17a4 4 0 100-8 4 4 0 000 8z'],
   'calendar':         ['M3 4h18a2 2 0 012 2v14a2 2 0 01-2 2H3a2 2 0 01-2-2V6a2 2 0 012-2z', 'M1 10h22', 'M8 2v4', 'M16 2v4'],
   'clock':            ['M12 22a10 10 0 100-20 10 10 0 000 20z', 'M12 6v6l4 2'],
-  'timer':            ['M10 2h4', 'M12 14a4 4 0 100-8 4 4 0 000 8z... M12 22a10 10 0 100-20 10 10 0 000 20z', 'M12 6v6l4 2'],
+  'timer':            ['M10 2h4', 'M12 22a8 8 0 100-16 8 8 0 000 16z', 'M12 10v4l2 2'],
   'chart.bar.fill':   ['M12 20V10', 'M18 20V4', 'M6 20v-4'],
   'list.bullet':      ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
   'text.alignleft':   ['M17 10H3', 'M21 6H3', 'M21 14H3', 'M17 18H3'],
@@ -98,7 +100,7 @@ const ICONS: Record<string, string[]> = {
   'eye.slash':        ['M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24', 'M1 1l22 22'],
   'wifi':             ['M5 12.55a11 11 0 0114.08 0', 'M1.42 9a16 16 0 0121.16 0', 'M8.53 16.11a6 6 0 016.95 0', 'M12 20h.01'],
   'wifi.slash':       ['M1 1l22 22', 'M16.72 11.06A10.94 10.94 0 0119 12.55', 'M5 12.55a11 11 0 0111.08-3.49', 'M10.71 5.05A16 16 0 0122.56 9', 'M1.42 9a15.91 15.91 0 014.7-2.88', 'M8.53 16.11a6 6 0 016.95 0', 'M12 20h.01'],
-  'info.circle':      ['M12 22a10 10 0 100-20 10 10 0 000 20z', 'M12 8v4', 'M12 16h.01'],
+  'info.circle':      ['M12 22a10 10 0 100-20 10 10 0 000 20z', 'M12 16v-4', 'M12 8h.01'],
   'questionmark.circle':['M12 22a10 10 0 100-20 10 10 0 000 20z', 'M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3', 'M12 17h.01'],
   'exclamationmark.circle':['M12 22a10 10 0 100-20 10 10 0 000 20z', 'M12 8v4', 'M12 16h.01'],
   'flame.fill':       ['M12 22c5 0 9-3.5 9-9 0-4.5-2-7-4.5-10C16 6 14 7.5 14 10c0-3-2-6-5-8-1 3.5-3 5-3 8.5C6 15 8.5 22 12 22z'],
@@ -131,6 +133,16 @@ const ICONS: Record<string, string[]> = {
   'leaf.fill':        ['M2 22c3.2-3.2 5.5-5.2 6.9-8.1C10.7 10.5 10 7.5 10 2c4.9.9 9 4 9 10 0 4.4-3.5 8-8 10z'],
 };
 
+// Names used by the React Native kit's IconSymbol, so the same tab/menu config works on both
+const ALIASES: Record<string, string> = {
+  'home.fill': 'house.fill',
+  'person': 'person.fill',
+  'gear': 'gearshape',
+  'settings': 'gearshape',
+  'heart.fill': 'heart',
+};
+const warned = new Set<string>();
+
 export function Icon({
   name,
   size = 24,
@@ -142,7 +154,11 @@ export function Icon({
   color?: string;
   style?: CSSProperties;
 }) {
-  const paths = ICONS[name] ?? ['M12 12h.01'];
+  const paths = ICONS[name] ?? ICONS[ALIASES[name]];
+  if (!paths && !warned.has(name)) {
+    warned.add(name);
+    console.warn(`[Icon] Unknown icon "${name}". See ALL_ICONS for the available names.`);
+  }
   return (
     <svg
       width={size}
@@ -156,7 +172,7 @@ export function Icon({
       style={{ display: 'inline-block', flexShrink: 0, ...style }}
       aria-hidden="true"
     >
-      {paths.map((d, i) => <path key={i} d={d} />)}
+      {(paths ?? ICONS['questionmark.circle']).map((d, i) => <path key={i} d={d} />)}
     </svg>
   );
 }
@@ -166,9 +182,9 @@ export const ALL_ICONS = Object.keys(ICONS);
 
 // Grouped by category for the gallery
 export const ICON_CATEGORIES: Record<string, string[]> = {
-  'Navigation':    ['house.fill','magnifyingglass','person.fill','person.2.fill','person.3.fill','map.fill','location.fill','arrow.left','arrow.right','arrow.up','arrow.down','chevron.right','chevron.left','chevron.up','chevron.down','line.3.horizontal'],
-  'Actions':       ['plus','plus.circle','minus','minus.circle','xmark','xmark.circle','checkmark','checkmark.circle','pencil','trash','square.and.arrow.up','square.and.arrow.down','bookmark','bookmark.fill','heart','star','star.fill','link','paperclip','scissors','wand.and.rays','sparkles','arrow.clockwise','slider.horizontal.3'],
-  'Content':       ['doc.text','doc.fill','folder.fill','photo','camera.fill','calendar','clock','chart.bar.fill','list.bullet','text.alignleft','square.grid.2x2'],
+  'Navigation':    ['house.fill','magnifyingglass','person.fill','person.2.fill','person.3.fill','map.fill','location.fill','arrow.left','arrow.right','arrow.up','arrow.down','chevron.right','chevron.left','chevron.up','chevron.down','line.3.horizontal','paperplane.fill','chevron.left.forwardslash.chevron.right'],
+  'Actions':       ['plus','plus.circle','minus','minus.circle','xmark','xmark.circle','checkmark','checkmark.circle','pencil','trash','square.and.arrow.up','square.and.arrow.down','bookmark','bookmark.fill','heart','star','star.fill','link','paperclip','scissors','wand.and.rays','sparkles','arrow.clockwise','arrow.counterclockwise','slider.horizontal.3'],
+  'Content':       ['doc.text','doc.fill','folder.fill','photo','camera.fill','calendar','clock','timer','chart.bar.fill','list.bullet','text.alignleft','square.grid.2x2'],
   'Communication': ['envelope.fill','phone.fill','message.fill','bell.fill','bell.slash','mic.fill','mic.slash','speaker.fill','speaker.slash','headphones'],
   'Commerce':      ['bag','bag.fill','cart.fill','creditcard.fill','tag.fill','gift.fill','rosette','trophy.fill'],
   'System':        ['gearshape','lock.fill','lock.open.fill','shield.fill','shield.checkmark','key.fill','eye','eye.slash','wifi','wifi.slash','info.circle','questionmark.circle','exclamationmark.circle','flame.fill'],

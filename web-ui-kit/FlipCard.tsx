@@ -34,13 +34,23 @@ export function FlipCard({
   frontStyle,
   backStyle,
 }: FlipCardProps) {
-  const [flipped, setFlipped] = useState(false);
+  // Mouse users flip by hovering; touch and keyboard users flip by tapping / pressing Enter
+  const [hovered, setHovered] = useState(false);
+  const [toggled, setToggled] = useState(false);
+  const flipped = hovered || toggled;
 
   return (
     <div
-      style={{ width, height, perspective: 1000, fontFamily: 'sans-serif', backgroundColor: 'transparent' } as CSSProperties}
-      onMouseEnter={() => setFlipped(true)}
-      onMouseLeave={() => setFlipped(false)}
+      role="button"
+      tabIndex={0}
+      aria-pressed={flipped}
+      style={{ width, height, perspective: 1000, fontFamily: 'sans-serif', backgroundColor: 'transparent', cursor: 'pointer' } as CSSProperties}
+      onPointerEnter={e => { if (e.pointerType === 'mouse') setHovered(true); }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse') setHovered(false); }}
+      onPointerUp={e => { if (e.pointerType !== 'mouse') setToggled(t => !t); }}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setToggled(t => !t); }
+      }}
     >
       <div
         style={{
@@ -55,6 +65,7 @@ export function FlipCard({
       >
         {/* Front face */}
         <div
+          aria-hidden={flipped}
           style={{
             ...face,
             background: 'linear-gradient(120deg, bisque 60%, rgb(255,231,222) 88%, rgb(255,211,195) 40%, rgba(255,127,80,0.603) 48%)',
@@ -67,6 +78,7 @@ export function FlipCard({
 
         {/* Back face */}
         <div
+          aria-hidden={!flipped}
           style={{
             ...face,
             background: 'linear-gradient(120deg, rgb(255,174,145) 30%, coral 88%, bisque 40%, rgb(255,185,160) 78%)',

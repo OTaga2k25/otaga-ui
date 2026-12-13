@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -39,20 +39,32 @@ export function BuyButton({
 
   const pan = useRef(new Animated.Value(0)).current;
 
+  // The PanResponder is created once, so it reads everything that can change through refs.
+  const isBoughtRef = useRef(false);
+  const swipeLimitRef = useRef(swipeLimit);
+  const onBuyRef = useRef(onBuy);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  swipeLimitRef.current = swipeLimit;
+  onBuyRef.current = onBuy;
+
+  useEffect(() => () => { if (resetTimer.current) clearTimeout(resetTimer.current); }, []);
+
   const panResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: () => !isBought,
+      onMoveShouldSetPanResponder: () => !isBoughtRef.current,
       onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dx >= 0 && gestureState.dx <= swipeLimit) {
-          pan.setValue(gestureState.dx);
-        }
+        const limit = swipeLimitRef.current;
+        pan.setValue(Math.max(0, Math.min(limit, gestureState.dx)));
       },
       onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dx > swipeLimit * 0.8) {
-          Animated.spring(pan, { toValue: swipeLimit, useNativeDriver: false, friction: 8 }).start(() => {
+        const limit = swipeLimitRef.current;
+        if (gestureState.dx > limit * 0.8) {
+          isBoughtRef.current = true; // lock immediately so a second swipe can't buy twice
+          Animated.spring(pan, { toValue: limit, useNativeDriver: false, friction: 8 }).start(() => {
             setIsBought(true);
-            onBuy?.();
-            setTimeout(() => {
+            onBuyRef.current?.();
+            resetTimer.current = setTimeout(() => {
+              isBoughtRef.current = false;
               setIsBought(false);
               Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
             }, 2000);
@@ -60,6 +72,9 @@ export function BuyButton({
         } else {
           Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
         }
+      },
+      onPanResponderTerminate: () => {
+        if (!isBoughtRef.current) Animated.spring(pan, { toValue: 0, useNativeDriver: false }).start();
       },
     })
   ).current;
@@ -86,6 +101,12 @@ export function BuyButton({
 
       <Animated.View
         {...panResponder.panHandlers}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint="Swipe right to buy"
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={() => { if (!isBoughtRef.current) onBuyRef.current?.(); }}
         style={[
           styles.slider,
           { width: innerSize, height: innerSize, borderRadius: innerSize / 2, transform: [{ translateX: pan }] },

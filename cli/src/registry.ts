@@ -11,18 +11,16 @@ function entry(name: string): ComponentEntry {
   return { name, slug };
 }
 
+// Must match the .tsx files in rn-ui-kit/
 export const RN_COMPONENTS: ComponentEntry[] = [
   entry('AuthFlipCard'),
   entry('BottomBar'),
   entry('BottomSheet'),
-  entry('BrutalistTaskCard'),
   entry('BuyButton'),
   entry('CardCarousel'),
   entry('CartButton'),
-  entry('ChatBotCard'),
   entry('Collapsible'),
   entry('DarkLoginBox'),
-  entry('Dock'),
   entry('ExpandedTabs'),
   entry('FlipCard'),
   entry('IconSymbol'),
@@ -39,6 +37,7 @@ export const RN_COMPONENTS: ComponentEntry[] = [
   entry('WelcomeBackForm'),
 ];
 
+// Must match the .tsx files in web-ui-kit/
 export const WEB_COMPONENTS: ComponentEntry[] = [
   entry('AuthFlipCard'),
   entry('BottomBar'),
@@ -68,6 +67,14 @@ export const WEB_COMPONENTS: ComponentEntry[] = [
   entry('ThemedView'),
   entry('WelcomeBackForm'),
 ];
+
+/** Extra files a component needs when it is copied on its own (keyed by module name). */
+export const PLATFORM_VARIANTS: Record<string, string[]> = {
+  IconSymbol: ['IconSymbol.ios.tsx'],
+};
+
+/** Packages every app using the kit already has; never reported as missing. */
+export const BUILTIN_PACKAGES = new Set(['react', 'react-dom', 'react-native']);
 
 function levenshtein(a: string, b: string): number {
   const m = a.length, n = b.length;

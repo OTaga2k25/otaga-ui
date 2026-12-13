@@ -12,7 +12,11 @@ export default defineConfig({
       fileName: () => 'index.js',
     },
     rollupOptions: {
-      external: ['react', 'react/jsx-runtime', 'react-dom'],
+      // three is a peer dependency: never bundle it, or apps end up with two copies
+      external: (id) =>
+        ['react', 'react/jsx-runtime', 'react-dom'].includes(id) ||
+        id === 'three' ||
+        id.startsWith('three/'),
     },
   },
 });

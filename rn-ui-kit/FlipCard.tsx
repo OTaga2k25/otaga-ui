@@ -36,8 +36,12 @@ export function FlipCard({
   const backOpacity  = flipAnim.interpolate({ inputRange: [0, 0.5, 0.5, 1], outputRange: [0, 0, 1, 1] });
 
   return (
-    <Pressable onPress={flip} style={{ width, height }}>
+    <Pressable onPress={flip} style={{ width, height }} accessibilityRole="button" accessibilityHint="Flips the card">
+      {/* Only the face that is showing can receive touches */}
       <Animated.View
+        pointerEvents={flipped ? 'none' : 'box-none'}
+        accessibilityElementsHidden={flipped}
+        importantForAccessibility={flipped ? 'no-hide-descendants' : 'auto'}
         style={[
           styles.face,
           styles.front,
@@ -49,6 +53,9 @@ export function FlipCard({
       </Animated.View>
 
       <Animated.View
+        pointerEvents={flipped ? 'box-none' : 'none'}
+        accessibilityElementsHidden={!flipped}
+        importantForAccessibility={flipped ? 'auto' : 'no-hide-descendants'}
         style={[
           styles.face,
           styles.back,

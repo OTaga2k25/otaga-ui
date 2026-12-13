@@ -47,6 +47,7 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
 
   const logBtnStyle: CSSProperties = {
     cursor: 'pointer',
+    padding: 0,
     width: 40,
     height: 40,
     borderRadius: '100%',
@@ -62,7 +63,9 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
   };
 
   return (
-    <div style={{
+    <form
+      onSubmit={e => { e.preventDefault(); onSubmit?.(email, password); }}
+      style={{
       padding: 20,
       background: 'lightblue',
       display: 'flex',
@@ -80,18 +83,18 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
       {/* Title */}
       <div style={{ color: FONT, fontWeight: 900, fontSize: 20, marginBottom: 25 }}>
         Welcome,<br />
-        <span style={{ color: FONT_SUB, fontWeight: 600, fontSize: 17 }}>sign up to continue</span>
+        <span style={{ color: FONT_SUB, fontWeight: 600, fontSize: 17 }}>sign in to continue</span>
       </div>
 
       {/* Inputs */}
       <input
-        placeholder="Email" type="email"
+        placeholder="Email" type="email" aria-label="Email" autoComplete="email" name="email"
         value={email} onChange={e => setEmail(e.target.value)}
         onFocus={() => setFocused('email')} onBlur={() => setFocused('')}
         style={inputStyle('email')}
       />
       <input
-        placeholder="Password" type="password"
+        placeholder="Password" type="password" aria-label="Password" autoComplete="current-password" name="password"
         value={password} onChange={e => setPassword(e.target.value)}
         onFocus={() => setFocused('pwd')} onBlur={() => setFocused('')}
         style={inputStyle('pwd')}
@@ -100,13 +103,13 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
       {/* Social buttons */}
       <div style={{ display: 'flex', gap: 20 }}>
         {/* Twitter / X */}
-        <div style={logBtnStyle} onClick={onTwitter} onMouseDown={onBtnDown} onMouseUp={onBtnUp}>
-          <b style={{ fontSize: 18 }}>𝕏</b>
-        </div>
+        <button type="button" aria-label="Continue with X" style={logBtnStyle} onClick={onTwitter} onMouseDown={onBtnDown} onMouseUp={onBtnUp} onMouseLeave={onBtnUp}>
+          <b style={{ fontSize: 18 }} aria-hidden="true">𝕏</b>
+        </button>
 
         {/* Google */}
-        <div style={logBtnStyle} onClick={onGoogle} onMouseDown={onBtnDown} onMouseUp={onBtnUp}>
-          <svg viewBox="0 0 56.69 56.69" width="24" height="24" style={{ fill: MAIN }}>
+        <button type="button" aria-label="Continue with Google" style={logBtnStyle} onClick={onGoogle} onMouseDown={onBtnDown} onMouseUp={onBtnUp} onMouseLeave={onBtnUp}>
+          <svg aria-hidden="true" viewBox="0 0 56.69 56.69" width="24" height="24" style={{ fill: MAIN }}>
             <path d="M51.981,24.481c-7.717-0.004-15.435-0.002-23.152-0.001c0.001,3.201-0.004,6.402,0.002,9.602
               c4.469-0.001,8.939-0.002,13.407,0c-0.518,3.067-2.341,5.872-4.926,7.599c-1.625,1.093-3.492,1.802-5.417,2.139
               c-1.937,0.331-3.939,0.373-5.871-0.018c-1.965-0.392-3.841-1.211-5.477-2.365c-2.617-1.838-4.614-4.528-5.639-7.555
@@ -117,20 +120,21 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
               c1.602,3.177,3.899,6.001,6.684,8.215c2.628,2.096,5.692,3.644,8.94,4.508c4.098,1.099,8.461,1.074,12.586,0.136
               c3.728-0.858,7.256-2.64,10.073-5.24c2.977-2.736,5.101-6.34,6.225-10.214C52.581,33.317,52.75,28.806,51.981,24.481z"/>
           </svg>
-        </div>
+        </button>
 
         {/* Facebook */}
-        <div style={logBtnStyle} onClick={onFacebook} onMouseDown={onBtnDown} onMouseUp={onBtnUp}>
-          <svg viewBox="0 0 56.693 56.693" width="24" height="24" style={{ fill: MAIN }}>
+        <button type="button" aria-label="Continue with Facebook" style={logBtnStyle} onClick={onFacebook} onMouseDown={onBtnDown} onMouseUp={onBtnUp} onMouseLeave={onBtnUp}>
+          <svg aria-hidden="true" viewBox="0 0 56.693 56.693" width="24" height="24" style={{ fill: MAIN }}>
             <path d="M40.43,21.739h-7.645v-5.014c0-1.883,1.248-2.322,2.127-2.322c0.877,0,5.395,0,5.395,0V6.125
               l-7.43-0.029c-8.248,0-10.125,6.174-10.125,10.125v5.518h-4.77v8.53h4.77c0,10.947,0,24.137,0,24.137h10.033
               c0,0,0-13.32,0-24.137h6.77L40.43,21.739z"/>
           </svg>
-        </div>
+        </button>
       </div>
 
       {/* Submit */}
       <button
+        type="submit"
         style={{
           margin: '50px auto 0 auto',
           width: 120,
@@ -148,10 +152,10 @@ export function LoginForm({ onSubmit, onTwitter, onGoogle, onFacebook }: LoginFo
         }}
         onMouseDown={onBtnDown}
         onMouseUp={onBtnUp}
-        onClick={() => onSubmit?.(email, password)}
+        onMouseLeave={onBtnUp}
       >
         Let's go →
       </button>
-    </div>
+    </form>
   );
 }

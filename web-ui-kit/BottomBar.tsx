@@ -33,7 +33,8 @@ export function BottomBar({
   const inactiveColor = inactiveTintColor ?? theme.icon;
 
   return (
-    <div
+    <nav
+      aria-label="Main"
       style={{
         position: 'fixed',
         bottom: 30,
@@ -60,14 +61,17 @@ export function BottomBar({
           maxWidth: 500,
           padding: '0 10px',
           boxShadow: '0 5px 20px rgba(0,0,0,0.12)',
-          pointerEvents: 'all',
+          pointerEvents: 'auto',
         }}
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
+              type="button"
               key={tab.id}
+              aria-label={tab.label}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onTabPress(tab.id)}
               style={{
                 display: 'flex',
@@ -89,7 +93,7 @@ export function BottomBar({
                 color={isActive ? activeTintColor : inactiveColor}
               />
               {isActive && (
-                <span style={{ color: activeTintColor, fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>
+                <span aria-hidden="true" style={{ color: activeTintColor, fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' }}>
                   {tab.label}
                 </span>
               )}
@@ -97,6 +101,6 @@ export function BottomBar({
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

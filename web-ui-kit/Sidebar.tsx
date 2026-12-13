@@ -24,18 +24,29 @@ export type SidebarProps = {
 export function Sidebar({ visible, onClose, title, items, footer, width = '75%' }: SidebarProps) {
   const scheme = useColorScheme();
   const theme = Colors[scheme];
-  const overlayRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
+  // Escape closes; focus moves into the panel and back to where it was on close
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    if (visible) document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [visible, onClose]);
+    if (!visible) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previouslyFocused?.focus?.();
+    };
+  }, [visible]);
 
-  // Prevent body scroll when open
+  // Prevent body scroll while open, restoring whatever the page had before
   useEffect(() => {
-    document.body.style.overflow = visible ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    if (!visible) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
   }, [visible]);
 
   return (
@@ -49,7 +60,7 @@ export function Sidebar({ visible, onClose, title, items, footer, width = '75%' 
     >
       {/* Backdrop */}
       <div
-        ref={overlayRef}
+        aria-hidden="true"
         onClick={onClose}
         style={{
           position: 'absolute',
@@ -62,9 +73,17 @@ export function Sidebar({ visible, onClose, title, items, footer, width = '75%' 
 
       {/* Panel */}
       <div
+        ref={(el) => {
+          panelRef.current = el;
+          if (el) el.inert = !visible; // closed panel is off-screen: keep it out of the Tab order
+        }}
         role="dialog"
         aria-modal="true"
+        aria-label={title ?? 'Menu'}
+        aria-hidden={!visible}
+        tabIndex={-1}
         style={{
+          outline: 'none',
           position: 'absolute',
           top: 0,
           left: 0,
@@ -92,6 +111,7 @@ export function Sidebar({ visible, onClose, title, items, footer, width = '75%' 
         >
           <ThemedText type="subtitle">{title ?? 'Menu'}</ThemedText>
           <button
+            type="button"
             onClick={onClose}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}
             aria-label="Close"
@@ -104,6 +124,7 @@ export function Sidebar({ visible, onClose, title, items, footer, width = '75%' 
         <nav style={{ padding: 10, flex: 1 }}>
           {items.map((item) => (
             <button
+              type="button"
               key={item.id}
               onClick={() => { item.onPress?.(); onClose(); }}
               style={{

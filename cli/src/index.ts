@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
+import fs from 'fs';
+import path from 'path';
 import { initCommand } from './commands/init.js';
 import { addCommand } from './commands/add.js';
 import { listCommand } from './commands/list.js';
+
+// Read the version from package.json so `--version` always matches the published package
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf-8'));
 
 const program = new Command();
 
 program
   .name('otaga-ui')
   .description('Component generator CLI for Otaga UI')
-  .version('1.0.1');
+  .version(pkg.version);
 
 program
   .command('init')
@@ -21,6 +26,7 @@ program
   .description('Add a component to your project')
   .argument('[components...]', 'component name(s) to add (kebab-case)')
   .option('--web', 'add from @otaga/web-ui-kit instead of @otaga/rn-ui-kit')
+  .option('--overwrite', 'replace helper files (ThemedText, theme, …) that already exist')
   .action(addCommand);
 
 program

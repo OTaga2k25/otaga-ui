@@ -13,14 +13,16 @@ export interface RippleEffectHandle {
 export const RippleEffect = forwardRef<RippleEffectHandle, RippleEffectProps>(
   function RippleEffect({ className, style, ...options }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
+    const optionsKey = JSON.stringify(options);
     const instanceRef = useRef<RippleEffectCore | null>(null);
 
     useEffect(() => {
       if (!containerRef.current) return;
       instanceRef.current = new RippleEffectCore(containerRef.current, options);
       return () => instanceRef.current?.destroy();
+    // Rebuild when an option changes (options are plain values, so compare them as JSON)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [optionsKey]);
 
     useImperativeHandle(ref, () => ({
       trigger: () => instanceRef.current?.trigger(),

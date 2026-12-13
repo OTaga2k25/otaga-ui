@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aspectOf, disposeScene, observeSize, stopObserving } from './utils';
 
 export interface RippleEffectOptions {
   color?: number;
@@ -26,6 +27,7 @@ export class RippleEffect {
   private opts: Required<RippleEffectOptions>;
   private onClickBound: (e: MouseEvent) => void;
   private onResizeBound: () => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(container: HTMLElement, options: RippleEffectOptions = {}) {
     this.container = container;
@@ -40,7 +42,7 @@ export class RippleEffect {
 
     const w = container.clientWidth;
     const h = container.clientHeight;
-    const aspect = w / h;
+    const aspect = aspectOf(container);
 
     this.scene = new THREE.Scene();
     if (this.opts.backgroundColor !== null) {
@@ -58,7 +60,7 @@ export class RippleEffect {
     this.onClickBound = this.onClick.bind(this);
     this.onResizeBound = this.onResize.bind(this);
     container.addEventListener('click', this.onClickBound);
-    window.addEventListener('resize', this.onResizeBound);
+    this.resizeObserver = observeSize(container, this.onResizeBound);
 
     this.animate();
   }
@@ -97,6 +99,7 @@ export class RippleEffect {
   private onResize() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    if (!w || !h) return;
     const aspect = w / h;
     this.camera.left = -aspect * 5;
     this.camera.right = aspect * 5;
@@ -141,7 +144,8 @@ export class RippleEffect {
   destroy() {
     cancelAnimationFrame(this.frameId);
     this.container.removeEventListener('click', this.onClickBound);
-    window.removeEventListener('resize', this.onResizeBound);
+    stopObserving(this.resizeObserver, this.onResizeBound);
+    disposeScene(this.scene);
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

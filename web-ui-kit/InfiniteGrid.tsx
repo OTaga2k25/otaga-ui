@@ -1,6 +1,6 @@
 'use client';
 import React, {
-  useState, useEffect, useRef, useCallback, useMemo, CSSProperties,
+  useState, useEffect, useRef, useCallback, useMemo, CSSProperties, ReactNode,
 } from 'react';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -14,12 +14,17 @@ export interface InfiniteGridItem {
 
 export interface InfiniteDraggableGridProps {
   gallery: InfiniteGridItem[];
+  /** Optional text or element shown in the middle of the grid (e.g. "drag me"). */
+  label?: ReactNode;
   style?: CSSProperties;
 }
 
 export interface InfiniteGridProps {
+  /** URL of a JSON file shaped like `{ images: InfiniteGridItem[] }`. Loaded once, then replaces `fallbackGallery`. */
   galleryUrl?: string;
+  /** Images to show straight away (and if `galleryUrl` fails). */
   fallbackGallery?: InfiniteGridItem[];
+  label?: ReactNode;
   style?: CSSProperties;
 }
 
@@ -33,15 +38,12 @@ const NEIGHBOURS: [number, number][] = [
   [1, 1], [-1, 1], [-1, -1], [1, -1],
 ];
 
-const DEFAULT_GALLERY_URL =
-  'https://s3-us-west-2.amazonaws.com/s.cdpn.io/204379/gallery.json';
-
-const FALLBACK_GALLERY: InfiniteGridItem[] = Array.from({ length: 20 }, (_, i) => ({
-  id: i,
-  full_src:  `https://s3-us-west-2.amazonaws.com/s.cdpn.io/204379/${i}.jpg`,
-  thumb_src: `https://s3-us-west-2.amazonaws.com/s.cdpn.io/204379/thumb_${i}.jpg`,
-  title: `Gallery Image ${i}`,
-}));
+/** Shown when an image fails to load; inline so it never depends on another site. */
+const PLACEHOLDER_SRC =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><rect width="100%" height="100%" fill="#1a1a1a"/><text x="50%" y="50%" fill="#666" font-family="sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>`
+  );
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -53,31 +55,29 @@ const applyDamping = (velocity: number, dt: number) =>
 const smoothStep = (cur: number, target: number, dt: number, speed = 0.15) =>
   cur + (target - cur) * (1 - Math.exp(-speed * dt));
 
-// ── Hooks ─────────────────────────────────────────────────────────────────────
+type Point = { clientX: number; clientY: number };
 
-function useViewportSize() {
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    const update = () => setSize({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener('resize', update);
-    update();
-    return () => window.removeEventListener('resize', update);
-  }, []);
-  return size;
+/** Works for mouse and touch events without touching the TouchEvent global (missing in desktop Firefox). */
+function pointOf(e: MouseEvent | TouchEvent | React.MouseEvent | React.TouchEvent): Point | null {
+  if ('touches' in e) return e.touches[0] ?? null;
+  return e;
 }
 
-function useAnimationFrame(cb: (dt: number) => void) {
-  const rafRef  = useRef<number | null>(null);
-  const prevRef = useRef<number | undefined>(undefined);
-  const animate = useCallback((t: number) => {
-    if (prevRef.current !== undefined) cb(t - prevRef.current);
-    prevRef.current = t;
-    rafRef.current  = requestAnimationFrame(animate);
-  }, [cb]);
+// ── Hooks ─────────────────────────────────────────────────────────────────────
+
+/** Size of the grid's own box, so it works in any container, not just full-window. */
+function useElementSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
-    rafRef.current = requestAnimationFrame(animate);
-    return () => { if (rafRef.current !== null) cancelAnimationFrame(rafRef.current); };
-  }, [animate]);
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return size;
 }
 
 // ── Card ──────────────────────────────────────────────────────────────────────
@@ -85,25 +85,9 @@ function useAnimationFrame(cb: (dt: number) => void) {
 interface CardProps { descriptor: InfiniteGridItem; x: number; y: number; }
 
 const Card = React.memo<CardProps>(({ descriptor, x, y }) => {
-  const [opacity, setOpacity] = useState(0);
-
-  useEffect(() => {
-    setOpacity(0);
-    const img = new Image();
-    img.src = descriptor.thumb_src;
-    const fadeIn = () => {
-      let start: number | null = null;
-      const fade = (t: number) => {
-        if (!start) start = t;
-        const p = Math.min(1, (t - start) / 300);
-        setOpacity(p);
-        if (p < 1) requestAnimationFrame(fade);
-      };
-      requestAnimationFrame(fade);
-    };
-    if (img.decode) img.decode().then(fadeIn).catch(fadeIn);
-    else img.onload = fadeIn;
-  }, [descriptor]);
+  // Tracks which src finished loading, so a recycled card fades in again for its new image
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const loaded = loadedSrc === descriptor.thumb_src;
 
   return (
     <div style={{
@@ -121,6 +105,7 @@ const Card = React.memo<CardProps>(({ descriptor, x, y }) => {
         draggable={false}
         loading="lazy"
         decoding="async"
+        onLoad={() => setLoadedSrc(descriptor.thumb_src)}
         style={{
           position: 'absolute',
           top: 0, left: 0,
@@ -128,15 +113,15 @@ const Card = React.memo<CardProps>(({ descriptor, x, y }) => {
           objectFit: 'cover',
           pointerEvents: 'none',
           userSelect: 'none',
-          opacity,
+          opacity: loaded ? 1 : 0,
           transition: 'opacity 0.3s ease-out',
           backfaceVisibility: 'hidden',
           transform: 'translateZ(0)',
         }}
         onError={e => {
-          const t = e.target as HTMLImageElement;
+          const t = e.currentTarget;
           t.onerror = null;
-          t.src = `https://placehold.co/${CARD_W}x${CARD_H}/1a1a1a/666?text=No+Image`;
+          t.src = PLACEHOLDER_SRC;
         }}
       />
     </div>
@@ -146,86 +131,131 @@ Card.displayName = 'Card';
 
 // ── InfiniteDraggableGrid ─────────────────────────────────────────────────────
 
-export function InfiniteDraggableGrid({ gallery, style }: InfiniteDraggableGridProps) {
-  const viewport  = useViewportSize();
-  const [offset,  setOffset]  = useState({ x: 0, y: 0 });
-  const [target,  setTarget]  = useState({ x: 0, y: 0 });
-  const [velocity, setVelocity] = useState({ x: 0, y: 0 });
-  const [visible, setVisible] = useState<{ key: string; descriptor: InfiniteGridItem; x: number; y: number }[]>([]);
-
-  const dragging  = useRef(false);
-  const lastPos   = useRef({ x: 0, y: 0 });
-  const lastTime  = useRef(Date.now());
-  const picks     = useRef<Record<string, InfiniteGridItem>>({});
+export function InfiniteDraggableGrid({ gallery, label, style }: InfiniteDraggableGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const momentum  = useRef({ x: 0, y: 0 });
+  const size = useElementSize(containerRef);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
 
-  useAnimationFrame(useCallback((dt) => {
+  // Animation state lives in refs; React only re-renders when the offset actually moves
+  const offsetRef   = useRef({ x: 0, y: 0 });
+  const target      = useRef({ x: 0, y: 0 });
+  const velocity    = useRef({ x: 0, y: 0 });
+  const momentum    = useRef({ x: 0, y: 0 });
+  const dragging    = useRef(false);
+  const lastPos     = useRef({ x: 0, y: 0 });
+  const lastTime    = useRef(0);
+  const rafId       = useRef<number | null>(null);
+  const prevFrame   = useRef<number | null>(null);
+  const picks       = useRef<Record<string, InfiniteGridItem>>({});
+
+  // Forget earlier picks when the gallery itself changes
+  useEffect(() => { picks.current = {}; }, [gallery]);
+
+  const tick = useCallback((t: number) => {
+    const dt = prevFrame.current === null ? 16 : Math.min(t - prevFrame.current, 64);
+    prevFrame.current = t;
+
     if (!dragging.current) {
       momentum.current.x = applyDamping(momentum.current.x, dt);
       momentum.current.y = applyDamping(momentum.current.y, dt);
       if (Math.abs(momentum.current.x) < 0.01) momentum.current.x = 0;
       if (Math.abs(momentum.current.y) < 0.01) momentum.current.y = 0;
-      setTarget(p => ({ x: p.x + momentum.current.x, y: p.y + momentum.current.y }));
+      target.current.x += momentum.current.x;
+      target.current.y += momentum.current.y;
     }
-    setOffset(p => ({
-      x: smoothStep(p.x, target.x, dt, dragging.current ? 0.4 : 0.18),
-      y: smoothStep(p.y, target.y, dt, dragging.current ? 0.4 : 0.18),
-    }));
-  }, [target]));
+
+    const speed = dragging.current ? 0.4 : 0.18;
+    const o = offsetRef.current;
+    o.x = smoothStep(o.x, target.current.x, dt, speed);
+    o.y = smoothStep(o.y, target.current.y, dt, speed);
+
+    const settled =
+      !dragging.current &&
+      momentum.current.x === 0 && momentum.current.y === 0 &&
+      Math.abs(target.current.x - o.x) < 0.1 && Math.abs(target.current.y - o.y) < 0.1;
+
+    if (settled) {
+      o.x = target.current.x;
+      o.y = target.current.y;
+    }
+    setOffset({ x: o.x, y: o.y });
+
+    if (settled) {
+      // Nothing is moving: stop the loop until the next drag
+      rafId.current = null;
+      prevFrame.current = null;
+    } else {
+      rafId.current = requestAnimationFrame(tick);
+    }
+  }, []);
+
+  const startLoop = useCallback(() => {
+    if (rafId.current === null) rafId.current = requestAnimationFrame(tick);
+  }, [tick]);
+
+  useEffect(() => () => { if (rafId.current !== null) cancelAnimationFrame(rafId.current); }, []);
 
   const onDragStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+    const pt = pointOf(e);
+    if (!pt) return;
     dragging.current = true;
     momentum.current = { x: 0, y: 0 };
-    const pt = 'touches' in e ? e.touches[0] : e;
+    velocity.current = { x: 0, y: 0 };
     lastPos.current  = { x: pt.clientX, y: pt.clientY };
-    lastTime.current = Date.now();
+    lastTime.current = performance.now();
     if (containerRef.current) containerRef.current.style.cursor = 'grabbing';
-  }, []);
-
-  const onDragMove = useCallback((e: MouseEvent | TouchEvent) => {
-    if (!dragging.current) return;
-    e.preventDefault();
-    const pt  = e instanceof TouchEvent ? e.touches[0] : e;
-    const now = Date.now();
-    const dt  = now - lastTime.current;
-    const dx  = pt.clientX - lastPos.current.x;
-    const dy  = pt.clientY - lastPos.current.y;
-    if (dt > 0) {
-      const vx = (dx / dt) * 16;
-      const vy = (dy / dt) * 16;
-      setVelocity(p => ({ x: p.x * 0.5 + vx * 0.5, y: p.y * 0.5 + vy * 0.5 }));
-    }
-    lastPos.current  = { x: pt.clientX, y: pt.clientY };
-    lastTime.current = now;
-    setTarget(p => ({ x: p.x + dx, y: p.y + dy }));
-  }, []);
-
-  const onDragEnd = useCallback(() => {
-    if (!dragging.current) return;
-    dragging.current = false;
-    momentum.current = { x: clamp(velocity.x, -30, 30), y: clamp(velocity.y, -30, 30) };
-    setVelocity({ x: 0, y: 0 });
-    if (containerRef.current) containerRef.current.style.cursor = 'grab';
-  }, [velocity]);
+    startLoop();
+  }, [startLoop]);
 
   useEffect(() => {
-    const move = (e: MouseEvent | TouchEvent) => onDragMove(e);
-    const end  = () => onDragEnd();
+    const move = (e: MouseEvent | TouchEvent) => {
+      if (!dragging.current) return;
+      const pt = pointOf(e);
+      if (!pt) return;
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      const dt  = now - lastTime.current;
+      const dx  = pt.clientX - lastPos.current.x;
+      const dy  = pt.clientY - lastPos.current.y;
+      if (dt > 0) {
+        const vx = (dx / dt) * 16;
+        const vy = (dy / dt) * 16;
+        velocity.current = {
+          x: velocity.current.x * 0.5 + vx * 0.5,
+          y: velocity.current.y * 0.5 + vy * 0.5,
+        };
+      }
+      lastPos.current  = { x: pt.clientX, y: pt.clientY };
+      lastTime.current = now;
+      target.current = { x: target.current.x + dx, y: target.current.y + dy };
+    };
+    const end = () => {
+      if (!dragging.current) return;
+      dragging.current = false;
+      momentum.current = {
+        x: clamp(velocity.current.x, -30, 30),
+        y: clamp(velocity.current.y, -30, 30),
+      };
+      velocity.current = { x: 0, y: 0 };
+      if (containerRef.current) containerRef.current.style.cursor = 'grab';
+      startLoop();
+    };
     window.addEventListener('mousemove', move);
     window.addEventListener('touchmove', move, { passive: false });
     window.addEventListener('mouseup',   end);
     window.addEventListener('touchend',  end);
+    window.addEventListener('touchcancel', end);
     return () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('touchmove', move);
       window.removeEventListener('mouseup',   end);
       window.removeEventListener('touchend',  end);
+      window.removeEventListener('touchcancel', end);
     };
-  }, [onDragMove, onDragEnd]);
+  }, [startLoop]);
 
-  const visibleData = useMemo(() => {
-    if (!gallery.length || viewport.width === 0) return [];
+  const visible = useMemo(() => {
+    if (!gallery.length || size.width === 0) return [];
 
     const getRandom = (col: number, row: number): InfiniteGridItem => {
       let pick: InfiniteGridItem | undefined;
@@ -238,7 +268,7 @@ export function InfiniteDraggableGrid({ gallery, style }: InfiniteDraggableGridP
         }
         if (tries++ > 20 || safe) pick = item;
       }
-      return pick!;
+      return pick;
     };
 
     const getDesc = (col: number, row: number) => {
@@ -249,8 +279,8 @@ export function InfiniteDraggableGrid({ gallery, style }: InfiniteDraggableGridP
 
     const colOff  = Math.floor(offset.x / CARD_W) * -1;
     const rowOff  = Math.floor(offset.y / CARD_H) * -1;
-    const viewCols = Math.ceil(viewport.width  / CARD_W) + 4;
-    const viewRows = Math.ceil(viewport.height / CARD_H) + 4;
+    const viewCols = Math.ceil(size.width  / CARD_W) + 4;
+    const viewRows = Math.ceil(size.height / CARD_H) + 4;
     const buf = 100;
     const cards: { key: string; descriptor: InfiniteGridItem; x: number; y: number }[] = [];
 
@@ -258,15 +288,13 @@ export function InfiniteDraggableGrid({ gallery, style }: InfiniteDraggableGridP
       for (let col = -2; col < viewCols; col++) {
         const x = col * CARD_W + (Math.round(offset.x) % CARD_W) - CARD_W;
         const y = row * CARD_H + (Math.round(offset.y) % CARD_H) - CARD_H;
-        if (x + CARD_W > -buf && y + CARD_H > -buf && x < viewport.width + buf && y < viewport.height + buf) {
+        if (x + CARD_W > -buf && y + CARD_H > -buf && x < size.width + buf && y < size.height + buf) {
           cards.push({ key: `${colOff + col}:${rowOff + row}`, descriptor: getDesc(colOff + col, rowOff + row), x, y });
         }
       }
     }
     return cards;
-  }, [gallery, offset, viewport]);
-
-  useEffect(() => { setVisible(visibleData); }, [visibleData]);
+  }, [gallery, offset, size]);
 
   return (
     <div
@@ -290,57 +318,61 @@ export function InfiniteDraggableGrid({ gallery, style }: InfiniteDraggableGridP
         {visible.map(c => <Card key={c.key} descriptor={c.descriptor} x={c.x} y={c.y} />)}
       </div>
 
-      {/* Centered label */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        pointerEvents: 'none', zIndex: 10,
-      }}>
-        <h1 style={{
-          color: 'white', fontSize: '3.75rem', fontWeight: 700,
-          letterSpacing: '0.1em', opacity: 0.8, userSelect: 'none',
-          textShadow: '0 25px 50px rgba(0,0,0,0.5)',
-          margin: 0,
+      {label != null && (
+        <div style={{
+          position: 'absolute', inset: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          pointerEvents: 'none', zIndex: 10,
         }}>
-          drag me
-        </h1>
-      </div>
+          <div style={{
+            color: 'white', fontSize: '3.75rem', fontWeight: 700,
+            letterSpacing: '0.1em', opacity: 0.8, userSelect: 'none',
+            textShadow: '0 25px 50px rgba(0,0,0,0.5)',
+            margin: 0,
+          }}>
+            {label}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-// ── InfiniteGrid (with built-in fetch + fallback) ─────────────────────────────
+// ── InfiniteGrid (with optional fetch) ────────────────────────────────────────
 
 export function InfiniteGrid({
-  galleryUrl = DEFAULT_GALLERY_URL,
-  fallbackGallery = FALLBACK_GALLERY,
+  galleryUrl,
+  fallbackGallery = [],
+  label,
   style,
 }: InfiniteGridProps) {
-  const [gallery,   setGallery]   = useState<InfiniteGridItem[]>(fallbackGallery);
-  const [loading,   setLoading]   = useState(false);
+  const [gallery, setGallery] = useState<InfiniteGridItem[]>(fallbackGallery);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const load = async () => {
+    if (!galleryUrl) return;
+    const controller = new AbortController();
+    (async () => {
       try {
         setLoading(true);
-        const res  = await fetch(galleryUrl);
+        const res = await fetch(galleryUrl, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data: { images: InfiniteGridItem[] } = await res.json();
+        const data: { images?: InfiniteGridItem[] } = await res.json();
         if (data.images?.length) {
           setGallery(data.images.map((img, i) => ({ ...img, title: img.title ?? `Gallery Image ${img.id ?? i}` })));
         }
       } catch {
-        // keep fallback
+        // keep fallbackGallery
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
-    };
-    load();
+    })();
+    return () => controller.abort();
   }, [galleryUrl]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 400, backgroundColor: '#000', overflow: 'hidden', margin: 0, ...style }}>
-      <InfiniteDraggableGrid gallery={gallery} />
+      <InfiniteDraggableGrid gallery={gallery} label={label} />
       {loading && (
         <div style={{ position: 'absolute', top: 8, right: 8, color: 'white', fontSize: 12, opacity: 0.5 }}>
           Updating...

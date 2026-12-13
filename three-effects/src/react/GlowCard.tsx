@@ -8,13 +8,15 @@ export interface GlowCardProps extends GlowCardOptions {
 
 export function GlowCard({ className, style, ...options }: GlowCardProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const optionsKey = JSON.stringify(options);
 
   useEffect(() => {
     if (!ref.current) return;
     const instance = new GlowCardCore(ref.current, options);
     return () => instance.destroy();
+  // Rebuild when an option changes (options are plain values, so compare them as JSON)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [optionsKey]);
 
   return (
     <div

@@ -51,7 +51,7 @@ export function BottomBar({
               activeOpacity={0.8}
             >
               <IconSymbol
-                name={tab.icon as any}
+                name={tab.icon}
                 size={24}
                 color={isActive ? activeTintColor : finalInactiveColor}
               />
